@@ -185,3 +185,23 @@ Slip-equivalent error of a 36-day difference (quartiles, m): stacked correlation
 1.01; v1.0 0.49 / 0.79 / 2.08; pooled least squares 0.57 / 0.83 / 1.24 at best. Responses to 1 m of true
 slip are 0.74 – 0.94. Least squares does not win. Stacked curves (`research/profile_sums.py`) are the
 candidate to beat as a full time series.
+
+### Finding 7: stacked curves + short average + network maximum (development, Lhende, Apr – Dec 2023)
+
+Same three tracks, clean stretch, reference 2023 (not causal, development only), 48-day accelerating slips
+injected on 900 m patches by shifting the correlation curves.
+
+- Scatter per pass: stacked curves 0.23 / 0.32 / 0.30 m (tracks 19 / 85 / 121), least squares 0.31 / 0.43 /
+  0.39 m. Stacked curves replace least squares.
+- At an equal *observed* 5 alarm episodes a year, share of 2 m / 4 m slips found (at least 7 days ahead):
+  conformal Shiryaev–Roberts 0.23 (0.05) / 0.64 (0.27); mean of the last 3 passes 0.70 (0.11) / 0.95 (0.81).
+  Pre-failure slip is short, so slow accumulation costs more than it brings.
+- Calibration for the short average: the largest value over ALL slopes at each pass is ranked against the
+  earlier passes' largest values. This controls the number of alarm passes a year for any dependence
+  between slopes; it assumes that quiet passes are exchangeable in time. (Maximum-statistic idea from
+  brain imaging.) Eight variants were compared; chosen: 3 passes, each slope divided by its own past 90 %
+  quantile. Alarm passes a year for budgets 2 / 5 / 10 / 20: 0 / 0 / 1 / 9.
+- At budget 5: 1 m 0.05, 2 m 0.58 (0.10 a week ahead), 4 m 0.86 (0.69 a week ahead).
+- Weak points: one area, nine months, best of eight variants; the network maximum peaks in June (snow melt);
+  the injection assumes a response of 1 while warped images gave 0.83. So real slips look about 15 – 20 %
+  smaller than injected ones, and the detection rates above are optimistic by that much in slip.
