@@ -115,8 +115,8 @@ downstream asset** lies inside their area.
 
 ## 7. InSAR (recommended for slow slope deformation)
 
-Offset tracking sees motion of roughly ≥ 3–5 cm/day. Precursors such as the ~10 mm/month creep reported
-before the 2026 Lhende Khola collapse need interferometry:
+Offset tracking sees motion of roughly ≥ 3–5 cm/day. Slower creep (millimetres to centimetres per
+month) needs interferometry:
 
 ```bash
 pip install "himsat[insar]"                       # or build the image with EXTRAS="postgres,insar"
