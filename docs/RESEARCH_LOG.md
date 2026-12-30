@@ -139,3 +139,25 @@ Part of this comes from finding 2. To be repeated on version-consistent data.
 The first run of `exp_estimators.py` warped the stable ground too, which cancelled part of the injected
 slip (responses 0.35 – 0.6 for every method). Those numbers are discarded and the test was rerun with only
 the steep slopes moving.
+
+### Finding 4: removing scene-wide patterns restores the alarm budget (development years, one track)
+
+Geocoding changes and atmosphere move thousands of slopes together; a failing slope moves alone. At each
+date, the leading spatial patterns of the past 730 days (that date included, nothing later) are removed
+from every slope before scoring. Track 19, evaluated June 2022 – December 2023, budget 5 episodes a year:
+
+| Shared patterns removed | slip scatter | rank autocorrelation, lag 1 | scores above 3 | alarm episodes a year |
+|---|---|---|---|---|
+| 0 | 1.06 m | 0.76 | 4.1 % | 12.6 |
+| 1 | 0.62 m | 0.24 | 0.7 % | 3.2 |
+| 2 | 0.55 m | 0.21 | 0.5 % | 0 |
+| 3 | 0.51 m | 0.13 | 0.5 % | 0.6 |
+| 4 | 0.47 m | 0.17 | 0.5 % | 0 |
+| 6 | 0.42 m | 0.25 | 0.3 % | 1.3 |
+| 8 | 0.40 m | 0.22 | 0.3 % | 0 |
+
+Three is chosen: lowest autocorrelation, no gain in alarms beyond it. The window includes the July 2022
+geocoding step, which the method absorbs. Caveats: 1.6 years of one track cannot distinguish these rates
+well; the reference used here is the year 2025, which is not causal, so the runs that count use a
+reference year that ends before the evaluated period; and loss of real motion must be measured by
+injection. Track 85 has the same archive problem: 4.9 m before 23 July 2020, consistent afterwards.
