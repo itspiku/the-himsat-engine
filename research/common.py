@@ -72,7 +72,7 @@ class Area:
         return r // k, c // k
 
 
-def load(name: str, heldout: bool = False, ref: int | None = None, kind: str = "R") -> Area:
+def load(name: str, heldout: bool = False, ref: int | str | None = None, kind: str = "R") -> Area:
     """``ref``: sums measured against one reference year (fixed_sums.py) instead of the moving reference.
 
     ``kind``: "R" least-squares sums, "P" correlation curves (profile_sums.py)."""

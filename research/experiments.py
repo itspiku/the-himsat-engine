@@ -43,7 +43,7 @@ class Design:
 class Scene:
     """Quiet series of one area and everything an injection needs."""
 
-    def __init__(self, name: str, ref: int, until: str, g: Design, heldout: bool = False, since: str = "2022-08-01"):
+    def __init__(self, name: str, ref: int | str, until: str, g: Design, heldout: bool = False, since: str = "2022-08-01"):
         self.g = g
         self.area = C.load(name, heldout=heldout, ref=ref, kind="P")
         a = self.area
@@ -149,14 +149,20 @@ def accelerating(tf: float, duration: float, total: float):
     return f
 
 
+def response(slip: float) -> float:
+    """Share of the true slip of an isolated 900 m patch that the estimator reports (exp_response.py, 48 px)."""
+    return float(np.interp(abs(slip), [1.0, 4.0], [0.77, 0.92]))
+
+
 def detection(sc: Scene, start: str, end: str, failures: list[str], slips, budgets=(5,), duration=48.0, patch=3,
-              slow: bool = False) -> list[dict]:
+              slow: bool = False, respond=response) -> list[dict]:
     """Share of injected slopes that alarm before failure. Thresholds come from the quiet network."""
     p = sc.period(start, end)
     z = np.where(p["units"], sc.z, np.nan)
     thr = {f: network_thresholds(sc.level(z), p["passes_per_year"], f) for f in budgets}
     rows, shp, step = [], sc.watch.shape, sc.g.size + patch + 1
     for total in slips:
+        seen = total * respond(total)  # what the images would show of ``total`` metres of true slip
         lead: dict = {("network", f): [] for f in budgets} | ({("slow", f): [] for f in budgets} if slow else {})
         for j, tf in enumerate(failures):
             t1, where, centres = C.day(tf), np.zeros(shp, bool), []
@@ -166,7 +172,7 @@ def detection(sc: Scene, start: str, end: str, failures: list[str], slips, budge
                     if p["units"][h]:
                         where[r:r + patch, c:c + patch] = True
                         centres.append(h)
-            zi = sc.injected(accelerating(t1, duration, total), where) if total else sc.z
+            zi = sc.injected(accelerating(t1, duration, seen), where) if total else sc.z
             zi = zi[:, centres]
             k = np.flatnonzero((sc.day >= t1 - duration) & (sc.day < t1))
             left = t1 - sc.day[k]

@@ -29,6 +29,9 @@ def main() -> None:
     ap.add_argument("--since", default="2020-08-01")
     ap.add_argument("--until", required=True)
     ap.add_argument("--orbits", type=int, nargs="*")
+    ap.add_argument("--chip", type=int, default=48)
+    ap.add_argument("--step", type=int, default=16)
+    ap.add_argument("--tag", default="", help="suffix of the output folder")
     a = ap.parse_args()
     if C.day(a.until) > C.day(C.DEV_END.get(a.name, "1900-01-01")) and not C.PROTOCOL.exists():
         raise PermissionError("held-out data stay closed until research/PROTOCOL.md is committed")
@@ -38,7 +41,7 @@ def main() -> None:
     dem = load_dem(grid)
     slope, aspect = slope_aspect(ndimage.gaussian_filter(dem, 2), grid.res)
     use, stable = (slope >= 8) & (slope < 75), (dem < np.median(dem)) & (slope > 2) & (slope < 35)
-    out = d / f"ref{a.ref}"
+    out = d / f"ref{a.ref}{a.tag}"
     out.mkdir(exist_ok=True)
     for tr in meta["tracks"]:
         if a.orbits and tr["orbit"] not in a.orbits:
@@ -63,7 +66,8 @@ def main() -> None:
             log(a.name, tr["orbit"], tr["pol"], "only", b.count, "reference images: skipped")
             continue
 
-        m = ProfileMatcher(grid, use, stable, *S.slip_sensitivity(slope, aspect, tr["incidence"], S.LOOK_AZIMUTH[tr["state"]]))
+        m = ProfileMatcher(grid, use, stable, *S.slip_sensitivity(slope, aspect, tr["incidence"], S.LOOK_AZIMUTH[tr["state"]]),
+                           chip=a.chip, step=a.step)
         common, rows = m.reference(b), []
         for x in sorted(files):
             db = cached_db(files[x])
