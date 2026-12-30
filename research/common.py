@@ -7,6 +7,7 @@ protocol file ``research/PROTOCOL.md`` exists (it is committed before the first 
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -52,6 +53,7 @@ class Track:
     pe: np.ndarray  # cell-mean apparent shift per metre of slip
     pn: np.ndarray
     n: np.ndarray | None = None  # chips per cell (correlation curves only)
+    sat: np.ndarray | None = None  # satellite of each image
 
 
 @dataclass
@@ -70,6 +72,15 @@ class Area:
         r, c = g.lonlat_rowcol(lon, lat)
         k = int(self.meta["cell_m"] / g.res)
         return r // k, c // k
+
+
+def satellites(folder: Path, orbit: int, pol: str, days: np.ndarray) -> np.ndarray:
+    """Satellite of each image, from the cached file names (S1_S1A_20250511T0534_...)."""
+    known = {}
+    for p in (folder / "cache").glob(f"*_R{orbit:03d}_{pol}.tif"):
+        t = datetime.strptime(re.search(r"_(\d{8}T\d{4})_", p.name)[1], "%Y%m%dT%H%M").replace(tzinfo=UTC)
+        known[round(t.timestamp() / 86400, 3)] = p.name[3:6]
+    return np.array([known.get(round(float(d), 3), "?") for d in days])
 
 
 def load(name: str, heldout: bool = False, ref: int | str | None = None, kind: str = "R") -> Area:
@@ -92,5 +103,5 @@ def load(name: str, heldout: bool = False, ref: int | str | None = None, kind: s
         k = z["day"] < cut
         pe, pn = S.slip_sensitivity(st["slope"], aspect, t["incidence"], S.LOOK_AZIMUTH[t["state"]])
         tracks.append(Track(f"R{t['orbit']:03d}", t["pol"], z["day"][k], z["sums" if kind == "R" else "prof"][k], pe, pn,
-                            z["n"][k] if kind == "P" else None))
+                            z["n"][k] if kind == "P" else None, satellites(d, t["orbit"], t["pol"], z["day"][k])))
     return Area(name, tracks, st["elev"], st["slope"], aspect, meta)

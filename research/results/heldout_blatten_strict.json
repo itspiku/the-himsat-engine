@@ -1,0 +1,11 @@
+{
+ "event": "blatten",
+ "mode": "strict",
+ "usable_since": {
+  "R015": null,
+  "R066": null,
+  "R088": null,
+  "R139": null
+ },
+ "evaluable": false
+}

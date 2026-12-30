@@ -87,3 +87,11 @@ its chance level.
 **Bug fix (31 December 2026).** `heldout.py` applied the latest archive change of any track to all tracks,
 whereas the protocol defines the usable stretch per track. Before the fix Chamoli came out as not evaluable;
 after it, tracks without a change are used. Rasuwa is unaffected (all three tracks changed).
+
+**Amendment 2 (31 December 2026, before any score near the Blatten source was computed).** Blatten is *not
+evaluable* as written: all four tracks show a change in early May 2025. Scene-wide statistics show why.
+Sentinel-1C joined 1A there, and its images sit 1 – 5 m away from 1A images on steep ground, alternating pass
+by pass, while the 1A series itself does not change. The secondary analysis of Amendment 1 therefore levels
+**each satellite** to the main one (`join_versions`), instead of assuming one date of change. Results on the
+development areas are identical (one satellite only). The Rasuwa secondary analysis is repeated with this
+version and both results are kept.

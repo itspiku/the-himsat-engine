@@ -64,7 +64,7 @@ class Scene:
             k = (tr.day < C.day(until)) & (tr.day >= C.day(start))
             if k.sum() < 25:
                 continue
-            tr = replace(tr, day=tr.day[k], sums=tr.sums[k], n=tr.n[k])
+            tr = replace(tr, day=tr.day[k], sums=tr.sums[k], n=tr.n[k], sat=tr.sat[k])
             y = np.stack([unit_slip(p, n, g.size) for p, n in zip(tr.sums, tr.n, strict=True)])
             v = remove_common_mode(y, np.where(np.isfinite(y), 0.3, np.nan), tr.pe, tr.pn, a.elev)
             cm = y - v
@@ -72,7 +72,7 @@ class Scene:
             spent, widen = np.zeros(len(v), bool), np.ones(len(v))
             if g.level:
                 m = np.array([match_quality(p, n, self.watch) for p, n in zip(tr.sums, tr.n, strict=True)])
-                w, spent, widen, br = join_versions(v, m, g.min_match)
+                w, spent, widen, br = join_versions(v, m, tr.sat, g.min_match)
                 self.breaks[tr.name] = [C.date(tr.day[i]) for i in br]
                 cm, v = cm + (v - np.where(np.isfinite(w), w, v)), w
             self.tracks.append((tr, cm, v, spent, widen))
