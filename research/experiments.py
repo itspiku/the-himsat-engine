@@ -51,14 +51,18 @@ class Design:
 class Scene:
     """Quiet series of one area and everything an injection needs."""
 
-    def __init__(self, name: str, ref: int | str, until: str, g: Design, heldout: bool = False, since: str = "2022-08-01"):
+    def __init__(self, name: str, ref: int | str, until: str, g: Design, heldout: bool = False,
+                 since: str | dict[str, str] = "2022-08-01"):
         self.g = g
         self.area = C.load(name, heldout=heldout, ref=ref, kind="P")
         a = self.area
         self.watch = (a.elev >= C.WATCH_MIN_ELEV[name]) & (a.slope >= 20)
         self.tracks, self.breaks = [], {}
         for tr in a.tracks:
-            k = (tr.day < C.day(until)) & (tr.day >= C.day(since))
+            start = since[tr.name] if isinstance(since, dict) else since
+            if start is None:
+                continue
+            k = (tr.day < C.day(until)) & (tr.day >= C.day(start))
             if k.sum() < 25:
                 continue
             tr = replace(tr, day=tr.day[k], sums=tr.sums[k], n=tr.n[k])
@@ -79,15 +83,16 @@ class Scene:
         self.day, self.z = self.looks["day"], self.looks["z"].reshape(len(self.looks["day"]), -1)
         self.ncol = self.watch.shape[1]
 
-    def score(self, vs: list[np.ndarray]) -> dict:
+    def score(self, vs: list[np.ndarray], only: np.ndarray | None = None) -> dict:
         per: dict[str, list] = {}
         for (tr, _, quiet, spent, widen), v in zip(self.tracks, vs, strict=True):
-            res, sd = shared_mode_scores(v, tr.day, modes=self.g.modes, window=self.g.window, min_n=self.g.min_images, basis_from=quiet)
+            res, sd = shared_mode_scores(v, tr.day, modes=self.g.modes, window=self.g.window, min_n=self.g.min_images,
+                                         basis_from=quiet, only=only)
             res[spent] = np.nan
             per.setdefault(tr.name, []).append((tr.day, res, sd * widen[:, None, None]))
         return merge_looks(per)
 
-    def injected(self, slip_of, where: np.ndarray) -> np.ndarray:
+    def injected(self, slip_of, where: np.ndarray, only: np.ndarray | None = None) -> np.ndarray:
         """Scores if the cells in ``where`` had also moved by ``slip_of(days)`` metres."""
         vs = []
         for tr, cm, quiet, *_ in self.tracks:
@@ -98,7 +103,7 @@ class Scene:
                     p[where] = shift_curves(p[where], s)
                     v[t] = np.where(np.isfinite(quiet[t]), unit_slip(p, tr.n[t], self.g.size) - cm[t], np.nan)
             vs.append(v)
-        return self.score(vs)["z"].reshape(len(self.day), -1)
+        return self.score(vs, only)["z"].reshape(len(self.day), -1)
 
     def level(self, z: np.ndarray) -> np.ndarray:
         s = short_average(z, self.g.passes)

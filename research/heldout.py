@@ -29,19 +29,22 @@ EVENTS = {
 WINDOW, RADIUS_KM, FAR_KM = 90.0, 1.0, 3.0
 
 
-def usable_since(name: str, ref: int, since: str, until: str) -> str:
-    """First image after the latest version change of any track, looking only at images before ``until``."""
-    a, start = C.load(name, heldout=True, ref=ref, kind="P"), C.day(since)
+def usable_since(name: str, ref: int, since: str, until: str) -> dict[str, str | None]:
+    """Per track: first image after its latest version change, or None if fewer than 10 reference images follow.
+
+    Looks only at images before ``until`` and only at scene-wide jumps."""
+    a, out = C.load(name, heldout=True, ref=ref, kind="P"), {}
     for t in a.tracks:
         k = (t.day >= C.day(since)) & (t.day < C.day(until))
         y = np.stack([unit_slip(p, n) for p, n in zip(t.sums[k], t.n[k], strict=True)])
         y = remove_common_mode(y, np.where(np.isfinite(y), 0.3, np.nan), t.pe, t.pn, a.elev)
         y[:, (a.elev < C.WATCH_MIN_ELEV[name]) | (a.slope < 20)] = np.nan
         br = version_breaks(y)
-        print("  track", t.name, "images", int(k.sum()), "version changes", [C.date(t.day[k][i]) for i in br])
-        if br:
-            start = max(start, t.day[k][br[-1]])
-    return C.date(start)
+        start = t.day[k][br[-1]] if br else C.day(since)
+        n = int(((t.day >= max(start, C.day(f"{ref}-01-01"))) & (t.day < C.day(f"{ref + 1}-01-01"))).sum())
+        out[t.name] = C.date(start) if n >= 10 else None
+        print("  track", t.name, "images", int(k.sum()), "changes", [C.date(t.day[k][i]) for i in br], "reference images", n, "->", out[t.name])
+    return out
 
 
 def main(event: str, mode: str = "strict") -> None:
@@ -51,11 +54,9 @@ def main(event: str, mode: str = "strict") -> None:
     until = (t_fail + timedelta(days=1)).strftime("%Y-%m-%d")
     levelled = mode == "levelled"  # Amendment 1
     first = since if levelled else usable_since(name, ref, since, until)
-    print("usable since", first)
     out: dict = {"event": event, "mode": mode, "usable_since": first}
-    if C.day(first) > C.day(f"{ref}-12-31") - 110:  # fewer than ten 12-day images of the reference year remain
-        sc = None  # the reference year lies before the last archive change
-    else:
+    sc = None
+    if levelled or any(first.values()):
         sc = X.Scene(name, ref, until, X.Design(level=levelled), heldout=True, since=first)
         out["version_changes"] = sc.breaks
     if sc is None or not sc.tracks:

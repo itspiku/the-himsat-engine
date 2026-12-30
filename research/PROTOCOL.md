@@ -83,3 +83,7 @@ change, alarm passes at budget 5 fell from 14 to 3 (1.7 expected). Known limits:
 images after a change is lost, which at Rasuwa means late June to late July 2026, and the false-alarm rate
 after a change is probably above nominal. A detection counts as secondary evidence only and is reported with
 its chance level.
+
+**Bug fix (31 December 2026).** `heldout.py` applied the latest archive change of any track to all tracks,
+whereas the protocol defines the usable stretch per track. Before the fix Chamoli came out as not evaluable;
+after it, tracks without a change are used. Rasuwa is unaffected (all three tracks changed).
