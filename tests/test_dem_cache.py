@@ -22,3 +22,10 @@ def test_terrain_is_read_from_disk_when_the_catalogue_is_down(monkeypatch, tmp_p
     next((tmp_path / "cache" / "dem").glob("*.npy")).write_bytes(b"broken")
     with pytest.raises(ConnectionError):
         D.load_dem(GRID)
+
+
+def test_mirror_tile_names():
+    a = D.mirror_tiles((85.9, 27.9, 86.1, 28.1))
+    assert len(a) == 4
+    assert a[0].endswith("Copernicus_DSM_COG_10_N27_00_E085_00_DEM/Copernicus_DSM_COG_10_N27_00_E085_00_DEM.tif")
+    assert "_S01_00_W071_00_" in D.mirror_tiles((-70.5, -0.6, -70.4, -0.5))[0]

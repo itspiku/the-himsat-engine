@@ -17,6 +17,7 @@ from himsat.ingest.loader import mosaic, read_to_grid
 from himsat.ingest.stac import Catalog
 
 log = logging.getLogger(__name__)
+MIRROR = "https://copernicus-dem-30m.s3.amazonaws.com"
 
 
 def _cache_path(grid: Grid) -> Path | None:
@@ -43,9 +44,25 @@ def load_dem(grid: Grid, catalog: Catalog | None = None) -> np.ndarray:
     return dem
 
 
+def mirror_tiles(bbox: tuple[float, float, float, float]) -> list[str]:
+    """The same one-degree GLO-30 tiles in the public AWS bucket, addressed by name (no catalogue needed)."""
+    w, s, e, n = bbox
+    out = []
+    for lat in range(math.floor(s), math.floor(n) + 1):
+        for lon in range(math.floor(w), math.floor(e) + 1):
+            name = (f"Copernicus_DSM_COG_10_{'N' if lat >= 0 else 'S'}{abs(lat):02d}_00_"
+                    f"{'E' if lon >= 0 else 'W'}{abs(lon):03d}_00_DEM")
+            out.append(f"{MIRROR}/{name}/{name}.tif")
+    return out
+
+
 def _fetch_dem(grid: Grid, catalog: Catalog | None = None) -> np.ndarray:
     catalog = catalog or Catalog()
-    hrefs = catalog.search_dem(grid.lonlat_bbox())
+    try:
+        hrefs = catalog.search_dem(grid.lonlat_bbox())
+    except Exception as e:  # catalogue outage
+        log.warning("terrain catalogue unavailable (%s); using the public mirror", str(e)[:120])
+        hrefs = mirror_tiles(grid.lonlat_bbox())
     if not hrefs:
         raise RuntimeError("No DEM tiles found for grid")
     parts = [read_to_grid(h, grid, resampling=Resampling.bilinear, catalog=catalog) for h in hrefs]
