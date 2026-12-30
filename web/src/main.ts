@@ -1,8 +1,8 @@
 import type { Map as MLMap } from "maplibre-gl";
-import { api, type Alert, type FC, type HindcastReport, type SiteDetail, type SiteProps } from "./api";
+import { api, type Alert, type FC, type HindcastReport, type SiteDetail, type SiteProps, type SlopeProps } from "./api";
 import { lineChart, type Point } from "./chart";
 import { fmtTime, getLang, kindLabel, levelLabel, num, setLang, t, type Lang } from "./i18n";
-import { createMap, fitTo, LEVEL_COLOR, onReady, setBasemap, setData, setVisible } from "./map";
+import { createMap, fitTo, LEVEL_COLOR, onReady, setBasemap, setData, setVisible, showPopup } from "./map";
 import "./style.css";
 
 type Mode = "live" | "hindcast" | "admin";
@@ -17,13 +17,15 @@ interface State {
   hcName: string | null;
   hcIndex: number; // index into hindcast timeline dates
   showEvents: boolean;
+  showSlopes: boolean;
+  slopes: FC<SlopeProps> | null;
   query: string;
   hcDates: number[];
   playing: number | null;
 }
 
 const S: State = { mode: "live", sites: null, alerts: [], selected: null, hindcast: null, hcList: [], hcName: null,
-  showEvents: true, query: "", hcIndex: 0, hcDates: [], playing: null };
+  showEvents: true, showSlopes: false, slopes: null, query: "", hcIndex: 0, hcDates: [], playing: null };
 let map: MLMap;
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
@@ -90,6 +92,7 @@ function renderLegend(): void {
       <li><span class="sw ring"></span>${t("exposedPlace")}</li>
       <li><span class="sw bull"></span>${t("eventSource")}</li>
       <li><label><input type="checkbox" id="tg-events" ${S.showEvents ? "checked" : ""}> <span class="sw dot" style="--c:#7a4fd0"></span>${t("radarChange")}</label></li>
+      ${S.slopes ? `<li><label><input type="checkbox" id="tg-slopes" ${S.showSlopes ? "checked" : ""}> <span class="sw dot" style="--c:#0b7285"></span>${t("slopeMotion")}</label></li>` : ""}
     </ul>`;
   if (!open) el.removeAttribute("open");
   $<HTMLInputElement>("#tg-events").addEventListener("change", (e) => {
@@ -97,6 +100,33 @@ function renderLegend(): void {
     setVisible(map, "events-dot", S.showEvents);
     setVisible(map, "events-fill", S.showEvents);
   });
+  document.querySelector<HTMLInputElement>("#tg-slopes")?.addEventListener("change", (e) => {
+    S.showSlopes = (e.target as HTMLInputElement).checked;
+    showSlopes();
+  });
+}
+
+function showSlopes(): void {
+  const on = S.showSlopes && S.mode === "live";
+  setVisible(map, "slopes-fill", on);
+  setVisible(map, "slopes-alarm", on);
+}
+
+async function loadSlopes(): Promise<void> {
+  const all = await Promise.all((await api.aois()).map((a) => api.slopes(a.id).catch(() => null)));
+  const features = all.flatMap((fc) => (fc ? fc.features.map((f) => ({ ...f, properties: { ...f.properties, threshold: fc.properties.threshold ?? null } })) : []));
+  S.slopes = features.length ? { type: "FeatureCollection", features } : null;
+  setData(map, "slopes", { type: "FeatureCollection", features } as unknown as GeoJSON.FeatureCollection);
+  renderLegend();
+  showSlopes();
+}
+
+function slopePopup(at: { lng: number; lat: number }, p: SlopeProps & { threshold: number | null }): void {
+  const n = (v: number | null | undefined, d = 1): string => (v === null || v === undefined ? "–" : v.toFixed(d));
+  showPopup(map, at, t(p.alarm ? "slopeAlarm" : "slopeQuiet"), [
+    [t("slopeSlip"), `${n(p.slip_m)} ± ${n(p.slip_se_m)} m`],
+    [t("slopeScore"), `${n(p.score)} / ${n(p.threshold)}`],
+  ], t("slopeNote"));
 }
 
 function translate(): void {
@@ -111,6 +141,7 @@ function translate(): void {
 function setMode(m: Mode): void {
   if (S.playing) stopPlay();
   S.mode = m;
+  showSlopes();
   S.selected = null;
   location.hash = m === "live" ? "" : m;
   translate();
@@ -131,6 +162,7 @@ async function load(): Promise<void> {
       S.alerts = alerts;
       showSites(sites);
       setData(map, "event-point", { type: "FeatureCollection", features: [] });
+      loadSlopes().catch(() => undefined);
       api.events().then((ev) => setData(map, "events", ev as unknown as GeoJSON.FeatureCollection)).catch(() => undefined);
       if (sites.features.length) fitTo(map, sites.features.map((f) => f.geometry), 10);
     } else if (S.mode === "hindcast") {
@@ -582,6 +614,10 @@ async function main(): Promise<void> {
   map = createMap($("#map"));
   map.on("click", "site-fill", (e) => e.features?.[0] && selectSite(e.features[0].properties.code));
   map.on("click", "site-dot", (e) => e.features?.[0] && selectSite(e.features[0].properties.code));
+  map.on("click", "slopes-fill", (e) => {
+    const above = map.queryRenderedFeatures(e.point, { layers: ["site-fill", "site-dot"] });
+    if (e.features?.[0] && !above.length) slopePopup(e.lngLat, e.features[0].properties as SlopeProps & { threshold: number | null });
+  });
   const h = location.hash.replace("#", "");
   const site = h.startsWith("site=") ? h.slice(5) : null;
   S.mode = h.startsWith("hindcast") ? "hindcast" : h === "admin" ? "admin" : "live";

@@ -67,8 +67,14 @@ export function createMap(container: HTMLElement): MLMap {
       map.addSource("selected-path", { type: "geojson", data: EMPTY });
       map.addSource("exposed", { type: "geojson", data: EMPTY });
       map.addSource("events", { type: "geojson", data: EMPTY });
+      map.addSource("slopes", { type: "geojson", data: EMPTY });
       map.addSource("event-point", { type: "geojson", data: EMPTY });
 
+      // experimental slope motion: one hue, darker = closer to the alarm threshold; alarms are outlined
+      map.addLayer({ id: "slopes-fill", type: "fill", source: "slopes", layout: { visibility: "none" },
+        paint: { "fill-color": "#0b7285", "fill-opacity": ["interpolate", ["linear"], ["get", "level"], 0, 0, 0.3, 0.05, 1, 0.6] } });
+      map.addLayer({ id: "slopes-alarm", type: "line", source: "slopes", filter: ["==", ["get", "alarm"], true],
+        layout: { visibility: "none" }, paint: { "line-color": "#053b46", "line-width": 2.5 } });
       map.addLayer({ id: "events-fill", type: "fill", source: "events", filter: ["==", ["geometry-type"], "Polygon"],
         layout: { visibility: "none" }, paint: { "fill-color": "#7a4fd0", "fill-opacity": 0.35 } });
       map.addLayer({ id: "events-dot", type: "circle", source: "events", filter: ["==", ["geometry-type"], "Point"],
@@ -97,7 +103,7 @@ export function createMap(container: HTMLElement): MLMap {
         paint: { "circle-radius": 14, "circle-color": "rgba(0,0,0,0)", "circle-stroke-color": "#ffffff", "circle-stroke-width": 5 } });
       map.addLayer({ id: "event-point", type: "circle", source: "event-point",
         paint: { "circle-radius": 14, "circle-color": "rgba(0,0,0,0)", "circle-stroke-color": "#0b0b0b", "circle-stroke-width": 2.5 } });
-      for (const id of ["site-fill", "site-dot"]) {
+      for (const id of ["site-fill", "site-dot", "slopes-fill"]) {
         map.on("mouseenter", id, () => (map.getCanvas().style.cursor = "pointer"));
         map.on("mouseleave", id, () => (map.getCanvas().style.cursor = ""));
       }
@@ -106,6 +112,26 @@ export function createMap(container: HTMLElement): MLMap {
     });
   }
   return map;
+}
+
+/** Small text box at a clicked place. Values are set as text, never as HTML. */
+export function showPopup(map: MLMap, at: maplibregl.LngLatLike, title: string, rows: [string, string][], note: string): void {
+  const el = document.createElement("div");
+  el.className = "popup";
+  const add = (tag: string, text: string, parent: HTMLElement = el): void => {
+    const c = document.createElement(tag);
+    c.textContent = text;
+    parent.appendChild(c);
+  };
+  add("strong", title);
+  const dl = document.createElement("dl");
+  for (const [k, v] of rows) {
+    add("dt", k, dl);
+    add("dd", v, dl);
+  }
+  el.appendChild(dl);
+  add("p", note);
+  new maplibregl.Popup({ maxWidth: "280px" }).setLngLat(at).setDOMContent(el).addTo(map);
 }
 
 export function setData(map: MLMap, source: string, data: GeoJSON.FeatureCollection | GeoJSON.Feature): void {

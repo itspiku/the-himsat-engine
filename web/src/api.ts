@@ -24,6 +24,17 @@ export interface FC<P> {
   features: Feature<P>[];
 }
 
+export interface SlopeProps {
+  level: number;
+  alarm: boolean;
+  score: number | null;
+  slip_m: number | null;
+  slip_se_m: number | null;
+  elevation_m: number;
+  slope_deg: number;
+  last_look: string;
+}
+
 export interface Reason {
   code: string;
   value?: number;
@@ -163,6 +174,8 @@ export const api = {
   assessments: (code: string) => req<Assessment[]>(`/api/sites/${encodeURIComponent(code)}/assessments`),
   alerts: (active = true) => req<Alert[]>(`/api/alerts?active=${active}&days=90`),
   events: () => req<FC<{ kind: string; area_m2: number; detected_at: string; confidence: number }>>(`/api/events?days=60`),
+  slopes: (aoi: string) =>
+    req<FC<SlopeProps> & { properties: { threshold?: number | null } }>(`/api/slopes?aoi=${encodeURIComponent(aoi)}`),
   aois: () => req<{ id: string; name: string; name_ne: string; bbox: [number, number, number, number] }[]>(`/api/aois`),
   hindcasts: () => req<HindcastSummary[]>(`/api/hindcasts`),
   hindcast: (name: string) => req<HindcastReport>(`/api/hindcasts/${encodeURIComponent(name)}`),

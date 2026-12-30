@@ -186,3 +186,8 @@ button.link { background: none; border: 0; padding: 0; color: var(--accent); fon
 .row-form select { flex: 1; }
 .evaluation { background: var(--surface-2); border-radius: var(--radius); padding: 4px 12px 10px; margin-top: 10px; }
 .evaluation li { margin: 6px 0; }
+
+.popup { font-size: 13px; color: #0b0b0b; }
+.popup dl { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; margin: 6px 0; }
+.popup dd { margin: 0; font-variant-numeric: tabular-nums; text-align: right; }
+.popup p { margin: 0; color: #52514e; font-size: 12px; }
