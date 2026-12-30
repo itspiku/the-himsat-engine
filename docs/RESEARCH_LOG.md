@@ -205,3 +205,28 @@ injected on 900 m patches by shifting the correlation curves.
 - Weak points: one area, nine months, best of eight variants; the network maximum peaks in June (snow melt);
   the injection assumes a response of 1 while warped images gave 0.83. So real slips look about 15 – 20 %
   smaller than injected ones, and the detection rates above are optimistic by that much in slip.
+
+### Finding 8: matching windows blur small slopes, and smaller ones blur less
+
+Real images warped by a known slip on isolated 900 m patches (track 19): share of the true slip that is
+reported, for 1 m / 4 m: 64 px 0.62 / 0.74, **48 px 0.77 / 0.92**, 32 px 0.71 / 0.85. Injections now use the
+measured response. Interpolating correlation surfaces also caused errors up to 0.8 m on synthetic ground
+(peak locking); the curves are now evaluated from the Fourier series. With both corrections, at budget 5 on
+Lhende 2023: 4 m slip found in 56 % of cases (43 % a week ahead), 2 m 21 %, 1 m 1 %.
+
+### Audit (2024 – 2025, frozen design, `research/results/audit_*.json`)
+
+Alarm passes a year (95 % interval):
+
+| Budget | Lhende | Khumbu |
+|---|---|---|
+| 1 | 3.0 (1.1 – 6.5) | 2.5 (0.8 – 5.8) |
+| 2 | 6.5 (3.5 – 11.1) | 3.5 (1.4 – 7.2) |
+| **5** | **10.0 (6.1 – 15.4): fails** | **5.0 (2.4 – 9.2): holds** |
+| 10 | 18.5 (13.0 – 25.5) | 8.5 (5.0 – 13.6) |
+| 20 | 25.5 (19.0 – 33.5) | 18.5 (13.0 – 25.5) |
+
+The budget holds in Khumbu and is exceeded twofold in Lhende. As fixed in the protocol, the method stays as
+it is and held-out results are read with the audited rate. The slow comparator exceeds its budget in both
+areas (12.0 and 9.5 a year at budget 5), although its nominal guarantee looks stricter. `z >= 3` would have
+fired somewhere on 98 % / 93 % of passes.

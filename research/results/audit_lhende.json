@@ -1,0 +1,176 @@
+[
+ {
+  "rule": "network maximum",
+  "budget": 0.5,
+  "alarm_passes": 2,
+  "episodes": 11,
+  "passes_per_year": 1.0,
+  "ci": [
+   0.12,
+   3.61
+  ],
+  "episodes_per_year": 5.5
+ },
+ {
+  "rule": "own-history SR",
+  "budget": 0.5,
+  "alarm_passes": 3,
+  "episodes": 2,
+  "passes_per_year": 1.5,
+  "ci": [
+   0.31,
+   4.38
+  ],
+  "episodes_per_year": 1.0
+ },
+ {
+  "rule": "network maximum",
+  "budget": 1,
+  "alarm_passes": 6,
+  "episodes": 15,
+  "passes_per_year": 3.0,
+  "ci": [
+   1.1,
+   6.53
+  ],
+  "episodes_per_year": 7.49
+ },
+ {
+  "rule": "own-history SR",
+  "budget": 1,
+  "alarm_passes": 7,
+  "episodes": 6,
+  "passes_per_year": 3.5,
+  "ci": [
+   1.41,
+   7.21
+  ],
+  "episodes_per_year": 3.0
+ },
+ {
+  "rule": "network maximum",
+  "budget": 2,
+  "alarm_passes": 13,
+  "episodes": 29,
+  "passes_per_year": 6.5,
+  "ci": [
+   3.46,
+   11.11
+  ],
+  "episodes_per_year": 14.49
+ },
+ {
+  "rule": "own-history SR",
+  "budget": 2,
+  "alarm_passes": 14,
+  "episodes": 11,
+  "passes_per_year": 7.0,
+  "ci": [
+   3.82,
+   11.74
+  ],
+  "episodes_per_year": 5.5
+ },
+ {
+  "rule": "network maximum",
+  "budget": 5,
+  "alarm_passes": 20,
+  "episodes": 36,
+  "passes_per_year": 9.99,
+  "ci": [
+   6.1,
+   15.43
+  ],
+  "episodes_per_year": 17.99
+ },
+ {
+  "rule": "own-history SR",
+  "budget": 5,
+  "alarm_passes": 24,
+  "episodes": 17,
+  "passes_per_year": 11.99,
+  "ci": [
+   7.68,
+   17.84
+  ],
+  "episodes_per_year": 8.49
+ },
+ {
+  "rule": "network maximum",
+  "budget": 10,
+  "alarm_passes": 37,
+  "episodes": 61,
+  "passes_per_year": 18.49,
+  "ci": [
+   13.02,
+   25.48
+  ],
+  "episodes_per_year": 30.48
+ },
+ {
+  "rule": "own-history SR",
+  "budget": 10,
+  "alarm_passes": 34,
+  "episodes": 29,
+  "passes_per_year": 16.99,
+  "ci": [
+   11.76,
+   23.74
+  ],
+  "episodes_per_year": 14.49
+ },
+ {
+  "rule": "network maximum",
+  "budget": 20,
+  "alarm_passes": 51,
+  "episodes": 89,
+  "passes_per_year": 25.48,
+  "ci": [
+   18.97,
+   33.5
+  ],
+  "episodes_per_year": 44.47
+ },
+ {
+  "rule": "own-history SR",
+  "budget": 20,
+  "alarm_passes": 52,
+  "episodes": 50,
+  "passes_per_year": 25.98,
+  "ci": [
+   19.4,
+   34.07
+  ],
+  "episodes_per_year": 24.98
+ },
+ {
+  "rule": "network maximum",
+  "budget": 40,
+  "alarm_passes": 72,
+  "episodes": 139,
+  "passes_per_year": 35.98,
+  "ci": [
+   28.15,
+   45.31
+  ],
+  "episodes_per_year": 69.45
+ },
+ {
+  "rule": "own-history SR",
+  "budget": 40,
+  "alarm_passes": 73,
+  "episodes": 63,
+  "passes_per_year": 36.48,
+  "ci": [
+   28.59,
+   45.86
+  ],
+  "episodes_per_year": 31.48
+ },
+ {
+  "rule": "z >= 3",
+  "budget": null,
+  "slope_passes_per_year": 3099,
+  "share_of_passes": 0.982
+ }
+]
