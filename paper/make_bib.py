@@ -1,0 +1,43 @@
+"""Build refs.bib from DOI registries (Crossref, DataCite via doi.org), so that no entry is typed by hand.
+
+Entries that have no registered DOI are in ``manual.bib``, each with the page they were read from.
+"""
+
+import json
+import re
+import urllib.request
+from pathlib import Path
+
+DOIS = {
+    "szabo2026": "10.3390/rs18234099", "carla2019": "10.1038/s41598-019-50792-y", "carla2017": "10.1007/s10346-016-0731-5",
+    "kaab2021": "10.5194/tc-15-1751-2021", "manconi2015": "10.5194/nhess-15-1639-2015", "voight1988": "10.1038/332125a0",
+    "shugar2021": "10.1126/science.abh4455", "vanwyk2022": "10.5194/nhess-22-3309-2022", "shin2023": "10.51387/23-NEJSDS51",
+    "kang2026": "10.1038/s43247-026-03983-1", "meena2026nisar": "10.5194/egusphere-2026-5462", "zhu2026": "10.5194/egusphere-2026-6454",
+    "lei2021autorift": "10.3390/rs13040749", "small2011": "10.1109/TGRS.2011.2120616", "torres2012": "10.1016/j.rse.2011.05.028",
+    "strozzi2002": "10.1109/TGRS.2002.805079", "casu2011": "10.1109/TGRS.2010.2104325", "fukuzono1985": "10.3313/jls1964.22.2_8", "lazecky2020": "10.3390/rs12152430",
+    "ramdas2026arl": "10.48550/arXiv.2612.19498", "dandapanthula2025": "10.48550/arXiv.2501.04130",
+    "bhattacharyya2026": "10.48550/arXiv.2609.27179", "volkhonskiy2017": "10.48550/arXiv.1706.03415",
+    "kahn2026": "10.48550/arXiv.2608.12422", "planetary2022": "10.5281/zenodo.7261897", "gilbert2018": "10.5194/tc-12-2883-2018",
+    "kaab2023sedongpu": "10.5194/tc-17-2533-2023", "maghsoudi2022": "10.1016/j.rse.2022.113022",
+}
+
+
+def main() -> None:
+    out, bad = [], []
+    for key, doi in DOIS.items():
+        try:
+            req = urllib.request.Request(f"https://doi.org/{doi}", headers={"Accept": "application/x-bibtex; charset=utf-8"})
+            bib = urllib.request.urlopen(req, timeout=40).read().decode("utf-8").strip()
+            req = urllib.request.Request(f"https://doi.org/{doi}", headers={"Accept": "application/vnd.citationstyles.csl+json"})
+            m = json.loads(urllib.request.urlopen(req, timeout=40).read())
+            out.append(re.sub(r"^\s*@(\w+)\{[^,]+,", rf"@\1{{{key},", bib, count=1))
+            names = [a.get("family") or a.get("literal", "?") for a in m.get("author", [])]
+            print(f"{key:18} {'; '.join(names[:3])}{' +' + str(len(names) - 3) if len(names) > 3 else ''} | {m.get('title')}")
+        except Exception as e:
+            bad.append((key, doi, str(e)[:80]))
+    Path(__file__).with_name("refs.bib").write_text("\n\n".join(out) + "\n", encoding="utf-8")
+    print("NOT RESOLVED:", bad)
+
+
+if __name__ == "__main__":
+    main()
