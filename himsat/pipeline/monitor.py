@@ -262,6 +262,18 @@ def run_cycle(aoi_id: str, opts: CycleOptions | None = None, db_url: str | None 
         except Exception as e:  # InSAR is an add-on: its failure must never stop monitoring
             log.error("InSAR step failed: %s\n%s", e, traceback.format_exc())
 
+    if settings.slopes_enabled and "S1" in opts.sensors and not (opts.replay or opts.hindcast):
+        # experimental layer: shown on the map, never an alert or a risk score (docs/MODEL_CARD.md)
+        try:
+            from himsat.pipeline.slip import SlopeMonitor
+
+            slopes = SlopeMonitor(ctx)
+            found = slopes.update(end=end, progress=say)
+            slopes.save(found)
+            res.stats["slopes"] = {"units": len(found.units), "new_images": found.images_added, "alarms": len(found.alarms)}
+        except Exception as e:
+            log.error("slope step failed: %s\n%s", e, traceback.format_exc())
+
     with session_scope(db_url) as session:
         run = session.get(PipelineRun, res.run_id)
         run.finished_at = utcnow()

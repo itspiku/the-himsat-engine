@@ -358,8 +358,8 @@ class SlopeMonitor:
 
     # -- output ----------------------------------------------------------------------------
     def geojson(self, res: SlopeResult) -> dict:
-        """Slope units as squares with their evidence, for the map."""
-        size, feats = self.cfg.unit_cells * CELL_PX * self.grid.res, []
+        """Slope units with their scores, for the map."""
+        size, feats = CELL_PX * self.grid.res, []  # units overlap: draw only the central cell of each
         for u in res.units:
             x, y = self.grid.xy((u.row + 0.5) * CELL_PX - 0.5, (u.col + 0.5) * CELL_PX - 0.5)
             h = size / 2
