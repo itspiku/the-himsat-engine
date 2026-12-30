@@ -30,9 +30,39 @@ import numpy as np
 from scipy import ndimage
 
 # nominal Sentinel-1 look azimuth (direction the radar looks towards, degrees from north, at ~28°N)
-LOOK_AZIMUTH = {"ascending": 79.0, "descending": 281.0}
+LOOK_AZIMUTH = {"ascending": 79.7, "descending": 280.5}
 SUM_NAMES = ("n", "w", "r", "d", "rr", "rd", "dd", "e", "f", "q", "ee", "ff", "ef", "qq", "er", "fr", "qr",
              "ed", "fd", "qd", "qe", "qf")
+
+
+EARTH_R, ORBIT_H, NEAR_INCIDENCE = 6_371_000.0, 700_000.0, 31.2  # Sentinel-1 IW swath
+
+
+def incidence_at(footprint_lonlat, lon: float, lat: float, look_azimuth_deg: float) -> float | None:
+    """Incidence angle (degrees) at a point, from its ground distance to the near edge of the swath.
+
+    Catalogue items carry the footprint but not the viewing angles. Returns None outside the footprint.
+    """
+    from shapely.geometry import LineString, Point
+
+    from himsat.geo.grid import from_lonlat, reproject_geom, utm_epsg
+
+    epsg = utm_epsg(lon, lat)
+    poly = reproject_geom(footprint_lonlat, 4326, epsg)
+    x, y = (float(v) for v in from_lonlat(lon, lat, epsg))
+    if not poly.contains(Point(x, y)):
+        return None
+    lk = np.radians(look_azimuth_deg)
+    back = LineString([(x, y), (x - 4e5 * np.sin(lk), y - 4e5 * np.cos(lk))])
+    cut = back.intersection(poly)
+    near = max((ln.length for ln in getattr(cut, "geoms", [cut]) if ln.distance(Point(x, y)) < 1.0), default=0.0)
+
+    def ground_angle(inc: float) -> float:  # Earth-centre angle between nadir and a point seen at ``inc``
+        return inc - np.arcsin(EARTH_R / (EARTH_R + ORBIT_H) * np.sin(inc))
+
+    incs = np.radians(np.linspace(20, 55, 3501))
+    target = ground_angle(np.radians(NEAR_INCIDENCE)) + near / EARTH_R
+    return float(np.degrees(np.interp(target, ground_angle(incs), incs)))
 
 
 def slip_sensitivity(slope_deg: np.ndarray, aspect_deg: np.ndarray, incidence_deg: np.ndarray | float,
