@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import logging
 import math
+import os
+from pathlib import Path
 
 import numpy as np
 from rasterio.enums import Resampling
 from scipy import ndimage
 
+from himsat.config import get_settings
 from himsat.geo.grid import Grid
 from himsat.ingest.loader import mosaic, read_to_grid
 from himsat.ingest.stac import Catalog
@@ -16,7 +19,31 @@ from himsat.ingest.stac import Catalog
 log = logging.getLogger(__name__)
 
 
+def _cache_path(grid: Grid) -> Path | None:
+    cfg = get_settings()
+    if not cfg.cache_enabled:
+        return None
+    return cfg.cache_dir / "dem" / f"glo30_{grid.epsg}_{grid.x0:.1f}_{grid.y0:.1f}_{grid.res:g}_{grid.width}x{grid.height}.npy"
+
+
 def load_dem(grid: Grid, catalog: Catalog | None = None) -> np.ndarray:
+    """Terrain heights on ``grid``. Kept on disk: monitoring must not depend on the catalogue for data that never change."""
+    path = _cache_path(grid)
+    if path is not None and path.exists():
+        try:
+            return np.load(path)
+        except (OSError, ValueError) as e:
+            log.warning("cached terrain %s is unreadable (%s); fetching it again", path.name, e)
+    dem = _fetch_dem(grid, catalog)
+    if path is not None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(f".{os.getpid()}.part.npy")
+        np.save(tmp, dem)
+        tmp.replace(path)
+    return dem
+
+
+def _fetch_dem(grid: Grid, catalog: Catalog | None = None) -> np.ndarray:
     catalog = catalog or Catalog()
     hrefs = catalog.search_dem(grid.lonlat_bbox())
     if not hrefs:
