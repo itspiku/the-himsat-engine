@@ -172,7 +172,8 @@ class Catalog:
                 id=i.id, collection=i.collection_id, sensor="S1", datetime=_parse_dt(i.datetime or p["datetime"]),
                 platform=_platform_code(p.get("platform", "")), assets=assets,
                 relative_orbit=p.get("sat:relative_orbit"), orbit_state=p.get("sat:orbit_state"),
-                epsg=p.get("proj:epsg"), bbox=tuple(i.bbox) if i.bbox else None, properties=dict(p),
+                epsg=p.get("proj:epsg"), bbox=tuple(i.bbox) if i.bbox else None,
+                properties={**p, "_footprint": i.geometry},  # needed for the radar viewing angle
             ))
         return out
 
