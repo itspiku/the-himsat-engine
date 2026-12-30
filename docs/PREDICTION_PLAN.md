@@ -17,7 +17,7 @@ Status: planning · Created 2026-11-09 · Hackathon: NASA Space Apps, 14–15 No
 | Event | 26 Aug 2026, 02:52 UTC (08:37 NPT). Source 28.2881 N, 85.5282 E, at glacier `LHD-G0049` (5,181 m) |
 | Downstream | Resuo and the Rasuwagadhi border crossing are reached in about 15 min; Shyaphru Bensi in about 25 min |
 | Current result | **No warning before the event.** Offset tracking (detection limit 2–5 cm/day) saw nothing beyond normal summer motion. Report: `data/hindcasts/rasuwa-2026/report.md` |
-| Why | The reported precursor was slow creep of **about 10 mm/month**, roughly 100× below what offset tracking can see |
+| Why | Offset tracking could not resolve the motion. *(Corrected 31 Dec 2026: "about 10 mm/month" was one press quote. Published estimates run from no signal to 40 cm in seven weeks; see [RESEARCH_LOG.md](RESEARCH_LOG.md).)* |
 | Already built | InSAR via NASA ASF HyP3 (`himsat/ingest/insar.py`, `himsat insar pairs/run`), the same-season baseline and noise-floor significance tests, hindcast replay, the alert pipeline and the map |
 | Never done | InSAR has never been run on real data, because there was no NASA Earthdata login |
 | Local state | `.venv`, `data/himsat.db`, the raster cache and the products are gone. The code and the committed reports are intact on GitHub |
