@@ -133,3 +133,27 @@ def test_levelling_removes_the_jump_and_keeps_later_motion():
     assert np.median(out[80:, 3]) - np.median(out[73:80, 3]) > 1.5
     assert spent.sum() == 3 and spent[70]
     assert widen[69] == 1 and 1.2 < widen[80] < 1.6
+
+
+def test_alternating_satellites_are_brought_to_one_level():
+    from himsat.detect.slip_series import join_versions
+
+    rng = np.random.default_rng(11)
+    y = rng.normal(0, 0.3, (90, 400, 1))
+    sat = np.array(["S1A"] * 60 + ["S1C", "S1A"] * 15)
+    y[sat == "S1C"] += rng.normal(0, 3.0, (400, 1))
+    y[80:, 5] += 3.0
+    out, spent, widen, new = join_versions(y, np.full(90, 0.7), sat)
+    c = (sat == "S1C") & ~spent
+    assert spent.sum() == 3 and new == [60]
+    assert np.std(np.median(out[c], axis=0) - np.median(out[:60], axis=0)) < 0.4  # was 3 m
+    assert np.median(out[82:, 5]) > 2.0  # motion that both satellites see survives
+    assert (widen[c] > 1).all() and (widen[sat == "S1A"] == 1).all()
+
+
+def test_a_satellite_with_too_few_images_is_left_out():
+    from himsat.detect.slip_series import join_versions
+
+    y = np.random.default_rng(12).normal(0, 0.3, (40, 400, 1))
+    out, *_ = join_versions(y, np.full(40, 0.7), np.array(["S1A"] * 38 + ["S1D"] * 2))
+    assert np.isnan(out[38:]).all() and np.isfinite(out[:38]).all()

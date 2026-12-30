@@ -13,6 +13,8 @@ The scores feed :class:`himsat.risk.sequential.ConformalSR`.
 
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 
 from himsat.detect.slip import SUM_NAMES, SlipSums, pool, solve_slip
@@ -97,6 +99,13 @@ def causal_residual(y: np.ndarray, days: np.ndarray, *, window: float = 730.0, g
     return res, sd
 
 
+def _median(x: np.ndarray) -> np.ndarray:
+    """Median over images; NaN for slopes never seen, without a warning."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        return np.nanmedian(x, axis=0)
+
+
 def version_breaks(y: np.ndarray, before: int = 5, after: int = 3, least: float = 1.2, factor: float = 2.5) -> list[int]:
     """Indices of the first image after each change of the archive's geocoding.
 
@@ -110,7 +119,7 @@ def version_breaks(y: np.ndarray, before: int = 5, after: int = 3, least: float 
         return []
     spread = np.full(len(v), np.nan)
     for i in range(before, len(v) - after + 1):
-        spread[i] = nmad(np.nanmedian(v[i:i + after], axis=0) - np.nanmedian(v[i - before:i], axis=0))
+        spread[i] = nmad(_median(v[i:i + after]) - _median(v[i - before:i]))
     bar, out = max(least, factor * float(np.nanmedian(spread))), []
     for i in np.flatnonzero(spread > bar):
         lo, hi = max(0, i - before), i + before + 1
@@ -130,25 +139,54 @@ def level_breaks(y: np.ndarray, breaks: list[int], before: int = 5, after: int =
     """
     out, spent, widen = y.copy(), np.zeros(len(y), bool), np.ones(len(y))
     for i in breaks:
-        with np.errstate(invalid="ignore"):
-            jump = np.nanmedian(out[i:i + after], axis=0) - np.nanmedian(out[max(0, i - before):i], axis=0)
+        jump = _median(out[i:i + after]) - _median(out[max(0, i - before):i])
         out[i:] -= jump
         spent[i:i + after] = True
         widen[i + after:] = np.sqrt(1 + 1.57 * (1 / after + 1 / before))  # 1.57: a median is noisier than a mean
     return out, spent, widen
 
 
-def join_versions(y: np.ndarray, match: np.ndarray, min_match: float = 0.5) -> tuple[np.ndarray, np.ndarray, np.ndarray, list[int]]:
-    """Drop badly matched images, find archive changes and level the slopes across them.
+WIDEN = {"before": 5, "after": 3}
+
+
+def join_versions(y: np.ndarray, match: np.ndarray, satellite: np.ndarray | None = None,
+                  min_match: float = 0.5) -> tuple[np.ndarray, np.ndarray, np.ndarray, list[int]]:
+    """Bring all images of a track to one level per slope, whatever satellite or archive version they are from.
+
+    Images of different satellites can sit metres apart on steep ground, and they may alternate from pass to
+    pass. The satellite with most images is the main series: badly matched images are dropped, archive changes
+    are found (:func:`version_breaks`) and levelled (:func:`level_breaks`). Every other satellite is then
+    levelled to it as a whole: per slope, the median of its first 3 images minus that of the 5 main images
+    nearest before them. Those 3 are not scored, and satellites with fewer than 4 images are dropped.
 
     ``match``: scene-median height of the correlation peak per image. Returns the levelled positions, the
-    images spent on levelling, the noise factors (see :func:`level_breaks`) and the breaks.
+    images spent on levelling, noise factors for the later ones, and the first image of every new version.
     """
     v = y.copy()
-    v[match < min_match * np.median(match[:max(12, len(match) // 2)])] = np.nan
-    breaks = [i for i in version_breaks(v) if np.isfinite(v[i]).any()]
-    out, spent, widen = level_breaks(v, breaks)
-    return out, spent, widen, breaks
+    sat = np.zeros(len(y), dtype=int) if satellite is None else np.asarray(satellite)
+    names, count = np.unique(sat, return_counts=True)
+    main = np.flatnonzero(sat == names[np.argmax(count)])
+    v[match < min_match * np.median(match[main][:max(12, len(main) // 2)])] = np.nan
+    spent, widen = np.zeros(len(v), bool), np.ones(len(v))
+    breaks = [i for i in version_breaks(v[main]) if np.isfinite(v[main[i]]).any()]
+    v[main], spent[main], widen[main] = level_breaks(v[main], breaks, **WIDEN)
+    new = [int(main[i]) for i in breaks]
+    for s in names:
+        k = np.flatnonzero((sat == s) & np.isfinite(v).any(axis=(1, 2)))
+        if sat[main[0]] == s:
+            continue
+        if len(k) < WIDEN["after"] + 1:
+            v[sat == s] = np.nan
+            continue
+        first = k[:WIDEN["after"]]
+        good = main[np.isfinite(v[main]).any(axis=(1, 2))]
+        past = good[good < first[-1]]
+        ref = past[-WIDEN["before"]:] if len(past) >= WIDEN["before"] else good[:WIDEN["before"]]
+        v[k] -= _median(v[first]) - _median(v[ref])
+        spent[first] = True
+        widen[k[WIDEN["after"]:]] = np.sqrt(1 + 1.57 * (1 / WIDEN["after"] + 1 / WIDEN["before"]))
+        new.append(int(first[0]))
+    return v, spent, widen, sorted(new)
 
 
 MIN_SLOPES_FOR_PATTERNS = 300  # in a smaller scene one moving slope is itself a "scene-wide" pattern

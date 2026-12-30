@@ -216,7 +216,7 @@ class SlopeMonitor:
                 prof, n, shift = m.match(*ref, img)
                 out = folder / f"{acq.key}.npz"
                 tmp = out.with_suffix(".part.npz")
-                np.savez_compressed(tmp, prof=prof.astype("float16"), n=n.astype("uint8"), day=_days(acq.datetime), look=look,
+                np.savez_compressed(tmp, satellite=acq.platform or "", prof=prof.astype("float16"), n=n.astype("uint8"), day=_days(acq.datetime), look=look,
                                     incidence=inc, shift=np.array(shift))
                 tmp.replace(out)
                 added += 1
@@ -236,7 +236,7 @@ class SlopeMonitor:
                 if float(z["day"]) <= _days(end):
                     prof, n = z["prof"].astype("float32"), z["n"].astype("float32")
                     rows.append((float(z["day"]), P.unit_slip(prof, n, self.cfg.unit_cells), P.match_quality(prof, n, self.watch),
-                                 float(z["incidence"]), float(z["look"])))
+                                 float(z["incidence"]), float(z["look"]), str(z["satellite"])))
         if len(rows) < self.cfg.min_images:
             return None
         rows.sort(key=lambda r: r[0])
@@ -244,7 +244,8 @@ class SlopeMonitor:
         pe, pn = S.slip_sensitivity(tr["c_slope"], tr["c_aspect"], float(np.median([r[3] for r in rows])), rows[0][4])
         y = T.remove_common_mode(y, np.where(np.isfinite(y), 0.3, np.nan), pe, pn, tr["c_elev"])
         y[:, (np.hypot(pe, pn) < self.cfg.min_sensitivity) | ~self.watch] = np.nan
-        return {"day": np.array([r[0] for r in rows]), "y": y, "match": np.array([r[2] for r in rows])}
+        return {"day": np.array([r[0] for r in rows]), "y": y, "match": np.array([r[2] for r in rows]),
+                "satellite": np.array([r[5] for r in rows])}
 
     @property
     def watch(self) -> np.ndarray:
@@ -264,7 +265,7 @@ class SlopeMonitor:
         pos = self._positions(folder, whole[1])
         if pos is None:
             return added
-        *_, breaks = T.join_versions(pos["y"], pos["match"])
+        *_, breaks = T.join_versions(pos["y"], pos["match"], pos["satellite"])
         cuts = [datetime.fromtimestamp(pos["day"][i] * 86400 - 3600, UTC) for i in breaks]
         cuts = [c for c in cuts if whole[0] < c < whole[1]]
         if cuts:
@@ -314,7 +315,7 @@ class SlopeMonitor:
             pos = self._positions(folder, end)
             if pos is None:
                 continue
-            y, spent, widen, breaks = T.join_versions(pos["y"], pos["match"])
+            y, spent, widen, breaks = T.join_versions(pos["y"], pos["match"], pos["satellite"])
             days, name = pos["day"], folder.name.split("_")[0]
             if breaks:
                 changes[folder.name] = [f"{datetime.fromtimestamp(days[i] * 86400, UTC):%Y-%m-%d}" for i in breaks]
