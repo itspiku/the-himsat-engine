@@ -62,7 +62,7 @@ def main() -> None:
                 if np.isfinite(im).mean() >= 0.3:
                     b.add(im)
                     in_ref.add(x)
-        if b.count < 12:
+        if b.count < 10:
             log(a.name, tr["orbit"], tr["pol"], "only", b.count, "reference images: skipped")
             continue
 

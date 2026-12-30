@@ -224,7 +224,8 @@ def audit(*names: str) -> None:
         rows = false_alarms(Scene(name, 2023, AUDIT[1], Design()), *AUDIT, budgets=(0.5, 1, 2, 5, 10, 20, 40))
         for r in rows:
             print(name, json.dumps(r), flush=True)
-        (C.DATA / name / "audit.json").write_text(json.dumps(rows, indent=1))
+        (C.ROOT / "research" / "results").mkdir(exist_ok=True)
+        (C.ROOT / "research" / "results" / f"audit_{name}.json").write_text(json.dumps(rows, indent=1))
 
 
 if __name__ == "__main__":
