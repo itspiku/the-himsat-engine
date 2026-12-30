@@ -7,7 +7,6 @@ place without any signal gets on average. Reported as is; it was not part of the
     python research/source_rank.py
 """
 
-import json
 
 import common as C
 import numpy as np
@@ -52,4 +51,4 @@ for event, (area, run) in RUNS.items():
                   "last_pass": round(float(ranks[-1]), 3),
                   "highest_in_90_d_share_of_places_higher": round(float(np.mean(others >= best)), 3)}
     print(event, out[event])
-json.dump(out, open("research/results/source_rank.json", "w", newline="\n"), indent=1)
+C.save_json(out, "source_rank")

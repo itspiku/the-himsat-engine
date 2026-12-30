@@ -105,3 +105,7 @@ def load(name: str, heldout: bool = False, ref: int | str | None = None, kind: s
         tracks.append(Track(f"R{t['orbit']:03d}", t["pol"], z["day"][k], z["sums" if kind == "R" else "prof"][k], pe, pn,
                             z["n"][k] if kind == "P" else None, satellites(d, t["orbit"], t["pol"], z["day"][k])))
     return Area(name, tracks, st["elev"], st["slope"], aspect, meta)
+
+
+def save_json(obj: object, name: str) -> None:
+    (ROOT / "research" / "results" / f"{name}.json").write_text(json.dumps(obj, indent=1), encoding="utf-8", newline="\n")

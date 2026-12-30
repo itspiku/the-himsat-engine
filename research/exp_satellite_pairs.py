@@ -9,7 +9,6 @@ pipeline's absolute limits for one pair (>= 0.05 m/day and z >= 3 with the pair'
 
 from __future__ import annotations
 
-import json
 import re
 import sys
 import warnings
@@ -84,4 +83,4 @@ for tr in tracks:
         g = [r for r in x if r["track"] == tr and "spread_m" in r]
         if g:
             print(" ", tr, k, len(g), "spread", round(float(np.median([r["spread_m"] for r in g])), 2), "m, fast cells", round(float(np.median([r["share_fast"] for r in g])), 3))
-json.dump({"summary": out, "pairs": res}, open(f"research/results/satellite_pairs_{name}.json", "w", newline="\n"), indent=1)
+C.save_json({"summary": out, "pairs": res}, f"satellite_pairs_{name}")
