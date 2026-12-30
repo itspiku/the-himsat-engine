@@ -143,7 +143,7 @@ MIN_SLOPES_FOR_PATTERNS = 300  # in a smaller scene one moving slope is itself a
 
 def shared_mode_scores(y: np.ndarray, days: np.ndarray, *, modes: int = 3, window: float = 730.0, min_n: int = 20,
                        trend_prior: float = 0.5, prior_sd: float = 0.4,
-                       basis_from: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:
+                       basis_from: np.ndarray | None = None, only: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:
     """Residual and scale of each position after removing what the whole scene does together.
 
     Archives change how they place pixels on the terrain (terrain model, processor). Slopes then jump by
@@ -152,6 +152,7 @@ def shared_mode_scores(y: np.ndarray, days: np.ndarray, *, modes: int = 3, windo
     are projected out; residuals are corrected for the freedom this takes (leverage) and judged against the
     slope's own earlier residuals. A date that is a pattern of its own (first image of a new version) gives
     no score. Scenes with few slopes skip the projection. ``basis_from``: series the patterns are taken from, for injections into many slopes at once.
+    ``only``: mask of slopes to score (all slopes still shape the patterns).
     """
     shp, v = y.shape[1:], y.reshape(len(y), -1)
     base = v if basis_from is None else basis_from.reshape(len(y), -1)
@@ -168,7 +169,10 @@ def shared_mode_scores(y: np.ndarray, days: np.ndarray, *, modes: int = 3, windo
         ok &= np.isfinite(base[k]).any(axis=0)
         if not ok.any():
             continue
-        x = fill(v[np.ix_(k, ok)])
+        cols = ok if only is None else ok & only.ravel()
+        if not cols.any():
+            continue
+        x = fill(v[np.ix_(k, cols)])
         x -= x.mean(axis=0)
         lever = np.full(len(k), 1.0 / len(k))
         if modes and ok.sum() >= MIN_SLOPES_FOR_PATTERNS:
@@ -191,7 +195,7 @@ def shared_mode_scores(y: np.ndarray, days: np.ndarray, *, modes: int = 3, windo
             sy, sxy = (hw * past).sum(0), (hw * past * tau).sum(0)
             det = np.maximum(sw * sxx - sx**2, 1e-9)
             level, trend = (sxx * sy - sx * sxy) / det, (sw * sxy - sx * sy) / det
-        res[t, ok], sd[t, ok] = x[-1] - level, scale
+        res[t, cols], sd[t, cols] = x[-1] - level, scale
     return res.reshape(-1, *shp), sd.reshape(-1, *shp)
 
 
