@@ -93,6 +93,8 @@ def remove_common_mode(y: np.ndarray, se: np.ndarray, tr: Track, elev: np.ndarra
     Orbit and atmosphere errors move the image by δ(elevation). A cell reads that as slip p·δ/|p|².
     Fitted robustly over all cells of one date, so one moving slope cannot influence it.
     """
+    if order < 0:
+        return y.copy()
     out = y.copy()
     p2 = np.maximum(tr.pe**2 + tr.pn**2, 0.05)
     h = (elev - np.nanmean(elev)) / 1000.0
