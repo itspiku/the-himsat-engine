@@ -122,3 +122,13 @@ def test_prune_removes_only_old_files(tmp_path):
     res = prune(s, cache_days=120, velocity_days=400)
     assert res["cache_files"] == 1 and res["velocity_files"] == 0
     assert not old.exists() and new.exists() and vel.exists()
+
+
+def test_slope_evidence_layer(client, tmp_path):
+    empty = client.get("/api/slopes", params={"aoi": "rasuwa-lhende"}).json()
+    assert empty["features"] == []
+    assert client.get("/api/slopes", params={"aoi": "../../secrets"}).status_code == 404
+    p = tmp_path / "products" / "rasuwa-lhende" / "slopes" / "latest.geojson"
+    p.parent.mkdir(parents=True)
+    p.write_text('{"type": "FeatureCollection", "features": [{"type": "Feature"}], "properties": {}}')
+    assert len(client.get("/api/slopes", params={"aoi": "rasuwa-lhende"}).json()["features"]) == 1
