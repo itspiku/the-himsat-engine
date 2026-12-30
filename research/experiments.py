@@ -15,7 +15,13 @@ import common as C
 import numpy as np
 
 from himsat.detect.profiles import shift_curves, unit_slip
-from himsat.detect.slip_series import merge_looks, remove_common_mode, shared_mode_scores
+from himsat.detect.slip_series import (
+    level_breaks,
+    merge_looks,
+    remove_common_mode,
+    shared_mode_scores,
+    version_breaks,
+)
 from himsat.risk.sequential import (
     ConformalSR,
     budget_threshold,
@@ -38,6 +44,8 @@ class Design:
     window: float = 730.0  # days of own history
     min_images: int = 12  # per track before a slope is scored
     min_sens: float = 0.4
+    level: bool = False  # join archive versions (Amendment 1)
+    min_match: float = 0.5  # with ``level``: drop images whose match falls below this share of the usual
 
 
 class Scene:
@@ -48,7 +56,7 @@ class Scene:
         self.area = C.load(name, heldout=heldout, ref=ref, kind="P")
         a = self.area
         self.watch = (a.elev >= C.WATCH_MIN_ELEV[name]) & (a.slope >= 20)
-        self.tracks = []
+        self.tracks, self.breaks = [], {}
         for tr in a.tracks:
             k = (tr.day < C.day(until)) & (tr.day >= C.day(since))
             if k.sum() < 25:
@@ -58,22 +66,31 @@ class Scene:
             v = remove_common_mode(y, np.where(np.isfinite(y), 0.3, np.nan), tr.pe, tr.pn, a.elev)
             cm = y - v
             v[:, (np.hypot(tr.pe, tr.pn) < g.min_sens) | ~self.watch] = np.nan
-            self.tracks.append((tr, cm, v))
-        self.looks = self.score([v for *_, v in self.tracks])
+            spent, widen = np.zeros(len(v), bool), np.ones(len(v))
+            if g.level:
+                m = np.array([np.nanmedian((p.max(-1) / np.maximum(n, 1))[self.watch & (n > 0)]) for p, n in zip(tr.sums, tr.n, strict=True)])
+                v[m < g.min_match * np.median(m[: max(12, len(m) // 2)])] = np.nan
+                br = [i for i in version_breaks(v) if np.isfinite(v[i]).any()]
+                self.breaks[tr.name] = [C.date(tr.day[i]) for i in br]
+                w, spent, widen = level_breaks(v, br)
+                cm, v = cm + (v - np.where(np.isfinite(w), w, v)), w
+            self.tracks.append((tr, cm, v, spent, widen))
+        self.looks = self.score([t[2] for t in self.tracks])
         self.day, self.z = self.looks["day"], self.looks["z"].reshape(len(self.looks["day"]), -1)
         self.ncol = self.watch.shape[1]
 
     def score(self, vs: list[np.ndarray]) -> dict:
         per: dict[str, list] = {}
-        for (tr, _, quiet), v in zip(self.tracks, vs, strict=True):
-            per.setdefault(tr.name, []).append((tr.day, *shared_mode_scores(
-                v, tr.day, modes=self.g.modes, window=self.g.window, min_n=self.g.min_images, basis_from=quiet)))
+        for (tr, _, quiet, spent, widen), v in zip(self.tracks, vs, strict=True):
+            res, sd = shared_mode_scores(v, tr.day, modes=self.g.modes, window=self.g.window, min_n=self.g.min_images, basis_from=quiet)
+            res[spent] = np.nan
+            per.setdefault(tr.name, []).append((tr.day, res, sd * widen[:, None, None]))
         return merge_looks(per)
 
     def injected(self, slip_of, where: np.ndarray) -> np.ndarray:
         """Scores if the cells in ``where`` had also moved by ``slip_of(days)`` metres."""
         vs = []
-        for tr, cm, quiet in self.tracks:
+        for tr, cm, quiet, *_ in self.tracks:
             v = quiet.copy()
             for t, s in enumerate(slip_of(tr.day)):
                 if s:
@@ -228,5 +245,14 @@ def audit(*names: str) -> None:
         (C.ROOT / "research" / "results" / f"audit_{name}.json").write_text(json.dumps(rows, indent=1))
 
 
+def across(name: str = "lhende") -> None:
+    """Does levelling keep the alarm budget across a known archive change? Development years, reference 2021."""
+    for level in (False, True):
+        sc = Scene(name, 2021, "2024-01-01", replace(Design(), level=level), since="2020-11-01")
+        print("levelled" if level else "as is", sc.breaks)
+        for a, b in (("2021-12-01", "2022-07-01"), ("2022-07-01", "2022-11-01"), ("2022-11-01", "2024-01-01")):
+            print("  ", a, b, [(r["budget"], r["alarm_passes"], r["passes_per_year"]) for r in false_alarms(sc, a, b) if r["rule"] == "network maximum"], flush=True)
+
+
 if __name__ == "__main__":
-    {"dev": dev, "audit": audit}[sys.argv[1]](*sys.argv[2:])
+    {"dev": dev, "audit": audit, "across": across}[sys.argv[1]](*sys.argv[2:])

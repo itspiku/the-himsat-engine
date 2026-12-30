@@ -69,4 +69,17 @@ date they were raised and scored after one year against the budget and against r
 
 ## Amendments
 
-None.
+**Amendment 1 (31 December 2026, before any score near a held-out source was computed).** The archive
+changed on all Rasuwa tracks in May – July 2026 (Sentinel-1D replaced 1A in late June), so the primary test
+is *not evaluable* as written, and is reported so. A **secondary** analysis is added for events that are not
+evaluable for this reason. It differs from the frozen method in two points only:
+
+- each track is joined across its version changes (`level_breaks`): the first 3 images after a change set
+  the new level, are not scored, and the noise of later images is widened for the error of that level;
+- images whose match to the reference falls below half of the track's usual match are dropped.
+
+Checked on development data (Lhende, reference 2021, change of July 2022): in the four months after the
+change, alarm passes at budget 5 fell from 14 to 3 (1.7 expected). Known limits: slip during the first three
+images after a change is lost, which at Rasuwa means late June to late July 2026, and the false-alarm rate
+after a change is probably above nominal. A detection counts as secondary evidence only and is reported with
+its chance level.
