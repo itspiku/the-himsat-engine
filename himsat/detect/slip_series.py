@@ -97,6 +97,9 @@ def causal_residual(y: np.ndarray, days: np.ndarray, *, window: float = 730.0, g
     return res, sd
 
 
+MIN_SLOPES_FOR_PATTERNS = 300  # in a smaller scene one moving slope is itself a "scene-wide" pattern
+
+
 def shared_mode_scores(y: np.ndarray, days: np.ndarray, *, modes: int = 3, window: float = 730.0, min_n: int = 20,
                        trend_prior: float = 0.5, prior_sd: float = 0.4,
                        basis_from: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:
@@ -107,7 +110,7 @@ def shared_mode_scores(y: np.ndarray, days: np.ndarray, *, modes: int = 3, windo
     leading temporal patterns of all slopes over the past ``window`` days (that date included, nothing later)
     are projected out; residuals are corrected for the freedom this takes (leverage) and judged against the
     slope's own earlier residuals. A date that is a pattern of its own (first image of a new version) gives
-    no score. ``basis_from``: series the patterns are taken from, for injections into many slopes at once.
+    no score. Scenes with few slopes skip the projection. ``basis_from``: series the patterns are taken from, for injections into many slopes at once.
     """
     shp, v = y.shape[1:], y.reshape(len(y), -1)
     base = v if basis_from is None else basis_from.reshape(len(y), -1)
@@ -122,12 +125,12 @@ def shared_mode_scores(y: np.ndarray, days: np.ndarray, *, modes: int = 3, windo
             continue
         ok = np.isfinite(v[t]) & np.isfinite(base[t]) & (np.isfinite(v[k]).mean(axis=0) >= 0.8)
         ok &= np.isfinite(base[k]).any(axis=0)
-        if ok.sum() < 50:
+        if not ok.any():
             continue
         x = fill(v[np.ix_(k, ok)])
         x -= x.mean(axis=0)
         lever = np.full(len(k), 1.0 / len(k))
-        if modes:
+        if modes and ok.sum() >= MIN_SLOPES_FOR_PATTERNS:
             b = fill(base[np.ix_(k, ok)])
             b -= b.mean(axis=0)
             q = np.clip(b / (nmad(b) + 0.2), -6, 6)  # no single slope may shape a pattern

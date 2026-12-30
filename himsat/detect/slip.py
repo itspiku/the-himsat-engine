@@ -128,6 +128,14 @@ class ReferenceBuilder:
         self.ss += x * x
         self.count += 1
 
+    def without(self, img: np.ndarray) -> ReferenceBuilder:
+        """The same stack with one of its images left out."""
+        ok = np.isfinite(img)
+        x = np.where(ok, img, 0.0)
+        out = ReferenceBuilder(img.shape)
+        out.n, out.s, out.ss, out.count = self.n - ok, self.s - x, self.ss - x * x, self.count - 1
+        return out
+
     def build(self, res: float, min_fraction: float = 0.7) -> Reference:
         n = np.maximum(self.n, 1)
         mean = self.s / n

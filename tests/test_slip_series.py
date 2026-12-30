@@ -101,3 +101,13 @@ def test_shared_modes_use_no_later_image():
     later = y.copy()
     later[90:] += 5.0 * np.random.default_rng(3).normal(size=y[90:].shape)
     np.testing.assert_allclose(f(y, days)[0][:90], f(later, days)[0][:90], equal_nan=True)
+
+
+def test_a_small_scene_keeps_the_motion_of_a_large_part():
+    from himsat.detect.slip_series import shared_mode_scores
+
+    rng = np.random.default_rng(4)
+    y = rng.normal(0, 0.2, (80, 60, 1))
+    y[70:, :9] += 3.0
+    res, _ = shared_mode_scores(y, np.arange(80) * 12.0)
+    assert np.nanmedian(res[70:74, :9]) > 2.5
