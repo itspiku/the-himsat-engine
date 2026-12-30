@@ -1,0 +1,72 @@
+# Test protocol for held-out slope failures
+
+Committed before any image of a held-out event was analysed by this method. Everything below was chosen on
+development data (Lhende and Khumbu, August 2022 – December 2023). Later changes are added at the end with
+date and reason; nothing above them is edited.
+
+## Frozen method
+
+| Step | Setting |
+|---|---|
+| Images | Sentinel-1 RTC (Planetary Computer), VV, every track with enough images |
+| Usable stretch | from the latest archive version change of the track (`version_breaks`), earliest August 2022 where nothing earlier is known to be consistent |
+| Reference | mean of the last calendar year that ends before the evaluated period; at least 10 images; images of that year are left out of their own reference |
+| Motion | stacked correlation curves, 48 px window, 16 px step, 900 m slope units (`himsat/detect/profiles.py`) |
+| Scene-wide errors | smooth shift with height, then 3 shared patterns over 730 days (`shared_mode_scores`), at least 12 images per track |
+| Watched ground | slope ≥ 20°, above 3300 m (Himalaya), 2000 m (Blatten, Piz Scerscen), 1000 m (Brienz) |
+| Statistic | mean of the last 3 passes / own past spread (`short_average`, `own_spread`) |
+| Alarm | statistic above the network threshold (`network_thresholds`) for **5 false-alarm passes a year** |
+
+## Audit on quiet years (before the held-out events)
+
+Lhende and Khumbu, 2024 – 2025, reference 2023. Reported: alarm passes per year against budgets 0.5 – 40
+with exact Poisson 95 % intervals. The budget *holds* for an area if the interval at budget 5 contains 5 or
+lies below it. If it fails, the method is not changed for the held-out test; the failure is reported and
+the held-out results are read with the audited rate instead of the nominal one.
+
+## Held-out events
+
+| Event | Failure (UTC) | Point | Evaluated period | Reference |
+|---|---|---|---|---|
+| Rasuwa / Langtang Lirung, Nepal (primary) | 2026-08-26 02:52 | 28.2890 N 85.5300 E | from 2026-01-01 | 2025 |
+| Blatten / Kleines Nesthorn, Switzerland | 2025-05-28 13:24 | 46.3990 N 7.8410 E | from 2025-01-01 | 2024 |
+| Piz Scerscen, Switzerland | 2024-04-14 04:56 | 46.3783 N 9.9007 E | from 2024-01-01 | 2023 |
+| Brienz/Brinzauls, Switzerland (short history) | 2023-06-15 21:00 | 46.6720 N 9.5990 E | from 2023-01-01 | Aug – Dec 2022 |
+| Chamoli / Ronti, India (only if evaluable) | 2021-02-07 04:51 | 30.3750 N 79.7320 E | from 2020-08-01 | 2019 |
+
+Points: Rasuwa from the published seismic and image solutions; Blatten between the swisstopo positions of
+Kleines Nesthorn and Birchgletscher; Piz Scerscen the swisstopo summit; Brienz the slope just above the
+village; Chamoli the approximate source on Ronti's north face. No published detachment
+polygon was used, hence the wide radius below.
+
+An event is *evaluable* if at least one track has 10 reference images inside one archive version and the
+network threshold is finite during the last 90 days before failure. Otherwise it is reported as not evaluable.
+
+**Detection**: at least one alarm, on an image acquired before the failure, from a slope unit whose centre
+lies within 1.0 km of the point, in the last 90 days. Lead time = failure minus the first such alarm.
+
+**Chance level**: the share of watched positions at least 3 km from the point that have an alarm within
+1.0 km in the same 90 days.
+
+**Always reported**: result at budgets 2 and 20 as well; alarms elsewhere in the area; the slip series at
+the point on every track; the slip that would have been detectable there (injection at the point one year
+before the failure, with the measured response of 0.77 – 0.92).
+
+Each event is run once with these settings. Bug fixes that change a result are listed below with both results.
+
+## What is expected
+
+On development data the method finds 56 % of 4 m slips, 21 % of 2 m slips and 1 % of 1 m slips that build
+up over 48 days on a 900 m patch, at 5 false-alarm passes a year. Published claims for Rasuwa before the
+failure range from no resolvable motion to at most 0.40 m in 48 days. **A miss at Rasuwa is therefore the
+expected result**, and an alarm there would need checking against the chance level before it is believed.
+Blatten moved by metres a day in its last week and by decimetres a day before; it is the positive control.
+
+## Prospective test
+
+The same frozen rule runs from 1 January 2027 on the Rasuwa–Lhende area. Alarms are to be logged with the
+date they were raised and scored after one year against the budget and against reported slope failures.
+
+## Amendments
+
+None.
