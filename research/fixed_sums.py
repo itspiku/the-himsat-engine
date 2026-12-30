@@ -26,14 +26,6 @@ from himsat.geo.grid import Grid
 from himsat.ingest.dem import load_dem, slope_aspect
 
 
-def without(b: S.ReferenceBuilder, img: np.ndarray) -> S.ReferenceBuilder:
-    ok = np.isfinite(img)
-    x = np.where(ok, img, 0.0)
-    out = S.ReferenceBuilder(img.shape)
-    out.n, out.s, out.ss, out.count = b.n - ok, b.s - x, b.ss - x * x, b.count - 1
-    return out
-
-
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("name")
@@ -82,7 +74,7 @@ def main() -> None:
             if np.isfinite(db).mean() < 0.3:
                 return None
             img = S.condition(db)
-            ref = without(b, img).build(grid.res) if x in in_ref else common
+            ref = b.without(img).build(grid.res) if x in in_ref else common
             te, tn, g = S.solve_shift(S.accumulate(img, ref, pe, pn, stable, lab * 0, (1, 1)))
             s = S.accumulate(img + g * (te * ref.de + tn * ref.dn), ref, pe, pn, use, lab, shp)
             return x, np.stack([s[k] for k in C.KEEP]).astype("float32"), (te, tn, g)
