@@ -76,6 +76,25 @@ ice mapping is needed, and evaluate per region. Four lakes is a small sample: ex
 - If the checkpoint is missing or fails to load, HimSat falls back to the spectral rules and logs
   an error. Monitoring never stops.
 
+## Experimental: slope motion layer
+
+Off by default (`HIMSAT_SLOPES_ENABLED`). It correlates every Sentinel-1 image with a reference year along the
+path that downslope slip takes in the image, for 900 m units, and marks a unit when its recent motion is larger
+than almost all earlier network-wide maxima (`himsat/pipeline/slip.py`). The rule was frozen before the tests
+below ([protocol](../research/PROTOCOL.md), [log](RESEARCH_LOG.md)).
+
+| Test | Result |
+|---|---|
+| False-alarm budget 5 passes/year, Khumbu 2024–2025 | 5.0 per year (95 % interval 2.4–9.2): holds |
+| The same at Lhende | 10.0 per year (6.1–15.4): **fails, twice the budget** |
+| Simulated slip, Lhende 2023 | 4 m found in 56 % of cases, 2 m in 21 %, 1 m in 1 % |
+| Rasuwa 2026, before the failure | no alarm near the source |
+| Chamoli 2021, before the failure | no alarm near the source |
+| Blatten 2025, before the collapse | no alarm near the source at the set budget |
+
+It has not given a warning before any real event. That is why it is a map layer to look at, never an alert, and
+not part of the risk score. **A quiet slope is not a safe slope.** Slips below about 4 m are usually missed.
+
 ## Licences
 Prithvi-EO-2.0: Apache-2.0. Training imagery: Copernicus Sentinel data. Glacier outlines:
 © OpenStreetMap contributors (ODbL).

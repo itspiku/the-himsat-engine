@@ -9,6 +9,12 @@ that produced them.
 ## [Unreleased]
 
 ### Added
+- Experimental slope motion layer (`himsat slopes update <aoi>`, `/api/slopes`, a map toggle; off by default).
+  It found no warning before Rasuwa 2026, Chamoli 2021 or Blatten 2025 and exceeded its false-alarm budget in
+  one of two areas, so it never sends alerts and does not change the risk score. See the model card.
+- Handling of changes in the radar archive: a new geocoding or a new satellite (Sentinel-1C, 1D) moves steep
+  slopes by metres in the images. The slope layer finds these changes and levels them.
+- Elevation data are cached on disk, with a public mirror as fallback when the catalogue is down.
 - `himsat run --backfill` loads history into the live database: results are timed as when the data
   arrived, and nothing is sent. `himsat reassess <aoi>` now also works on the live database until the
   first alert has been dispatched, and only touches that AOI.
@@ -39,6 +45,7 @@ that produced them.
   a warning. Every other pre-event alert counts as a potential false alarm.
 
 ### Fixed
+- The first requests to a new SQLite database no longer fail with "database is locked".
 - Planetary Computer URLs are re-signed on every read attempt, so long runs survive token expiry.
 - Scenes are retried after transient remote-read failures.
 

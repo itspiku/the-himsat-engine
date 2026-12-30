@@ -91,10 +91,11 @@ windows:
   velocity_min_baseline_pairs: 3
   event_days: 30           # recent fractures / SAR change
 
-# Slope monitoring: sequential evidence of downslope acceleration (himsat/pipeline/slip.py).
-# The alarm threshold follows from the budget: slopes x looks per year / false alarms per year.
+# Slope monitoring, experimental: shown on the map, never an alert or part of the risk score
+# (himsat/pipeline/slip.py, docs/MODEL_CARD.md). The alarm threshold follows from the budget: at each pass
+# the largest score of all slopes is ranked against the largest scores of earlier passes.
 slopes:
-  false_alarms_per_year: 5.0     # nominal budget for ALL slopes of one area together
+  false_alarms_per_year: 5.0     # nominal budget for ALL slopes of one area together; twice that was seen at Lhende
   unit_cells: 3                  # slope unit = 3 x 300 m
   polarisations: [VV]            # add VH for slightly lower noise at twice the download
   shared_patterns: 3             # scene-wide patterns (geocoding changes, weather) removed from every slope

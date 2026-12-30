@@ -49,7 +49,7 @@ class Settings(BaseSettings):
     prithvi_backbone: str = "ibm-nasa-geospatial/Prithvi-EO-2.0-100M-TL"
     sam_model: str | None = None  # e.g. "facebook/sam-vit-base"; None disables SAM refinement
 
-    # Slope monitoring (slip tracking + sequential evidence). The first run per area downloads several
+    # Slope monitoring (experimental map layer; never an alert). The first run per area downloads several
     # years of radar images (~8 MB each), so it is switched on deliberately.
     slopes_enabled: bool = False
 
