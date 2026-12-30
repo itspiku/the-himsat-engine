@@ -112,3 +112,30 @@ open questions: does v1.0 respond fully to very small shifts, and does the extra
 or from comparing with year-old images? `research/exp_estimators.py` answers both by warping real images
 by a known slip. (Also from the geometry: 13 % of units are nearly invisible to v1.0 on this track, and
 on 6 % it would read downslope motion with the wrong sign.)
+
+### Finding 2: the open RTC archive has geocoding discontinuities that look like slips of 1–10 m
+
+`research/geocoding_versions.py` measures every image of a track against one fixed reference (2025). On
+track 19 (Planetary Computer `sentinel-1-rtc`, Langtang), slope positions fall into discrete levels:
+median offsets of 1.8, 2.7, 3.8, 5.1 and 5.7 m that hold for months and differ from slope to slope. In
+winter 2019/20 they alternate with every switch between Sentinel-1A and 1B. From 31 July 2020 onwards the
+track is consistent (0.65 m). Track 85 shows a lasting step in early 2022.
+
+Bedrock does not move like that, so this is a change in how pixels were placed on the terrain (terrain
+model or processor); the catalogue metadata do not flag it. Consequences:
+
+- pairs and references must stay within one version, or they report false slips;
+- the first evaluation of `slip.py` was unfair to it, because its references mixed versions;
+- the 2025 baseline season and the 2026 images used by v1.0 fall inside one version on track 19.
+
+### Finding 3: the nominal alarm budget fails on real slopes without further care
+
+Development years, tracks 19 + 85, first slip estimator: 39 alarm episodes per year against a budget of 1.
+Scores on the same track are correlated at 0.71 from one pass to the next, so they are not exchangeable.
+Part of this comes from finding 2. To be repeated on version-consistent data.
+
+### Correction to the estimator comparison
+
+The first run of `exp_estimators.py` warped the stable ground too, which cancelled part of the injected
+slip (responses 0.35 – 0.6 for every method). Those numbers are discarded and the test was rerun with only
+the steep slopes moving.

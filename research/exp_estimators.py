@@ -46,8 +46,9 @@ class Scene:
         self.days = np.array(sorted(self.files))
         dem = load_dem(self.grid)
         self.slope, self.aspect = slope_aspect(ndimage.gaussian_filter(dem, 2), self.grid.res)
-        self.stable = (dem < np.median(dem)) & (self.slope > 3) & (self.slope < 30)
         self.watch = (dem >= 3300) & (self.slope >= 20) & (self.slope < 75)
+        near = ndimage.binary_dilation(self.watch, iterations=20)  # chips must not straddle both
+        self.stable = ~near & (self.slope > 3) & (self.slope < 30)
         m = next(t for t in self.area.meta["tracks"] if t["orbit"] == orbit and t["pol"] == "VV")
         self.pe, self.pn = S.slip_sensitivity(self.slope, self.aspect, m["incidence"], S.LOOK_AZIMUTH[m["state"]])
         self.db: dict[float, np.ndarray] = {}
@@ -61,7 +62,9 @@ class Scene:
         return self.db[d].astype("float32")
 
     def warp(self, img: np.ndarray, slip: float) -> np.ndarray:
+        """Move the steep slopes only: the stable ground defines zero and must stay where it is."""
         rr, cc = np.indices(img.shape, dtype="float32")
+        slip = slip * ndimage.gaussian_filter(self.watch.astype("float32"), 3)
         filled = np.where(np.isfinite(img), img, np.nanmean(img))
         out = ndimage.map_coordinates(filled, [rr + self.pn * slip / 10, cc - self.pe * slip / 10], order=3, mode="nearest")
         return np.where(np.isfinite(img), out, np.nan).astype("float32")
@@ -207,7 +210,7 @@ def slip_ls(sc: Scene, ref: np.ndarray, sec: np.ndarray, robust: bool) -> np.nda
 
 
 def main(name: str, orbit: int) -> None:
-    sc = Scene(name, orbit, "2018-01-01", "2024-01-01")
+    sc = Scene(name, orbit, "2020-08-01", "2024-01-01")  # one geocoding version (geocoding_versions.py)
     pairs = [(d, d2) for d in sc.days for d2 in sc.days if abs(d2 - d - 36) < 1 and d >= C.day("2022-01-01")]
     pairs = pairs[::3]
     print(len(pairs), "pairs", flush=True)
@@ -216,8 +219,8 @@ def main(name: str, orbit: int) -> None:
         f = ncc(ref, sec, sc, 64, True)
         out = {f"{tag} NCC64 downslope (v1.0)": slip_from_ncc(sc, f, "downslope"), f"{tag} NCC64 geometry median": slip_from_ncc(sc, f, "geometry"),
                f"{tag} NCC64 geometry weighted": slip_from_ncc(sc, f, "geometry-w"), f"{tag} NCC64 stacked": slip_from_ncc(sc, f, "stack")}
-        g = ncc(ref, sec, sc, 64, True, low=1.0)
-        out |= {f"{tag} NCC64 smooth weighted": slip_from_ncc(sc, g, "geometry-w"), f"{tag} NCC64 smooth stacked": slip_from_ncc(sc, g, "stack")}
+        g = ncc(ref, sec, sc, 32, True)
+        out |= {f"{tag} NCC32 geometry weighted": slip_from_ncc(sc, g, "geometry-w"), f"{tag} NCC32 stacked": slip_from_ncc(sc, g, "stack")}
         out |= {f"{tag} LS pooled": slip_ls(sc, ref, sec, False), f"{tag} LS median of 9": slip_ls(sc, ref, sec, True)}
         return out
 
