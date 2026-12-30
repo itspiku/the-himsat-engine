@@ -96,3 +96,19 @@ phone-verified, so downloads run locally (`research/areas.sh`, restartable, abou
 4. Integrate: pipeline stage, database table, API, map layer, alerts.
 5. Paper in `paper/`, with references checked against Crossref or the source page.
 6. Start the prospective test: frozen rule on live data from 1 January 2027.
+
+### Finding 1: the first slip estimator is noisier than v1.0
+
+`research/exp_noise.py lhende 19`, 55 pairs of 36 days, 2022–2023, 581 slope units of 900 m. Error of a
+36-day slip difference, converted to metres of true slip:
+
+| Method | median | quartiles |
+|---|---|---|
+| v1.0 offset tracking (median of chips, direct pair) | **0.57 m** | 0.36 – 1.38 |
+| slip.py (pooled least squares, same-season reference) | 1.09 m | 0.77 – 1.66 |
+
+The new estimator is worse on 76 % of units. The 0.5 m seen earlier came from one small, easy area. Two
+open questions: does v1.0 respond fully to very small shifts, and does the extra noise come from the fit
+or from comparing with year-old images? `research/exp_estimators.py` answers both by warping real images
+by a known slip. (Also from the geometry: 13 % of units are nearly invisible to v1.0 on this track, and
+on 6 % it would read downslope motion with the wrong sign.)
