@@ -2,9 +2,13 @@
 
 One update does the following:
 
-1. fetch Sentinel-1 images not seen before (the first run also fetches three years of reference images),
-2. turn each new image into slip sums against its own same-season reference,
+1. fetch Sentinel-1 images not seen before (the first run also fetches the history),
+2. turn each new image into slip sums against the mean image of the last complete calendar year,
 3. rebuild every slope's score series and evidence from the stored sums.
+
+One reference serves the whole history, because the archive changed its geocoding over the years and a
+reference that mixes versions reports false slips. The reference moves on every January, when all sums are
+rebuilt from the images on disk.
 
 Step 3 recomputes from the start on purpose. It takes seconds, needs no hidden detector state, and lets
 anyone reproduce an alarm from the stored files.
@@ -14,7 +18,7 @@ from __future__ import annotations
 
 import json
 import logging
-from collections import OrderedDict, defaultdict
+from collections import defaultdict
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -39,7 +43,6 @@ from himsat.risk.sequential import ConformalSR, budget_threshold
 
 log = logging.getLogger(__name__)
 CELL_PX = 30
-KEEP_IN_MEMORY = 48  # references shared by consecutive dates of one track
 SCALE, NODATA = 20.0, -32768  # images are cached as int16 in steps of 0.05 dB
 
 
@@ -50,10 +53,10 @@ class SlopeConfig:
     false_alarms_per_year: float = 5.0
     unit_cells: int = 3
     polarisations: tuple[str, ...] = ("VV",)
-    reference_years: int = 3
-    reference_half_days: float = 45.0
-    min_reference_images: int = 8
-    history_days: float = 730.0
+    min_reference_images: int = 12
+    history_days: float = 730.0  # each slope is compared with this much of its own past
+    shared_patterns: int = 3  # scene-wide patterns removed from every slope
+    not_before: str = "2020-08-01"  # earlier images of the open archive are geocoded inconsistently
     min_sensitivity: float = 0.4
 
     @classmethod
@@ -114,7 +117,6 @@ class SlopeMonitor:
         self.root = ctx.products / "slopes"
         self.labels, self.cells = S.base_labels(self.grid.shape, CELL_PX)
         self._terrain: dict[str, np.ndarray] | None = None
-        self._recent: OrderedDict[tuple[str, str], np.ndarray | None] = OrderedDict()
 
     # -- terrain ---------------------------------------------------------------------------
     @property
@@ -137,16 +139,6 @@ class SlopeMonitor:
 
     # -- images ----------------------------------------------------------------------------
     def _image(self, acq: Acquisition, pol: str) -> np.ndarray | None:
-        key = (acq.key, pol)
-        if key in self._recent:
-            return self._recent[key]
-        img = self._read_image(acq, pol)
-        self._recent[key] = None if img is None else img.astype("float16")
-        while len(self._recent) > KEEP_IN_MEMORY:
-            self._recent.popitem(last=False)
-        return img
-
-    def _read_image(self, acq: Acquisition, pol: str) -> np.ndarray | None:
         """Band-passed dB image, from the disk cache when possible."""
         path = self.root / "images" / f"{acq.key}_{pol}.tif"
         if path.exists():
@@ -173,12 +165,17 @@ class SlopeMonitor:
             tmp.replace(path)
         return S.condition(db) if np.isfinite(db).mean() >= 0.3 else None
 
-    def references(self, acq: Acquisition, history: list[Acquisition]) -> list[Acquisition]:
-        """Same track, same season, one to N years earlier."""
-        t = _days(acq.datetime)
-        return [h for h in history if h.relative_orbit == acq.relative_orbit
-                and any(abs(t - _days(h.datetime) - 365.25 * y) <= self.cfg.reference_half_days
-                        for y in range(1, self.cfg.reference_years + 1))]
+    def reference(self, history: list[Acquisition], orbit: int | None, pol: str, year: int) -> tuple[S.ReferenceBuilder, set[str]] | None:
+        """Mean image of one track over a calendar year, and the acquisitions in it."""
+        refs = [h for h in history if h.relative_orbit == orbit and h.datetime.year == year]
+        b, used = S.ReferenceBuilder(self.grid.shape), set()
+        with ThreadPoolExecutor(self.ctx.settings.io_workers) as ex:
+            for k in range(0, len(refs), 8):  # a few at a time: one image is tens of MB
+                for h, img in zip(refs[k:k + 8], ex.map(lambda a: self._image(a, pol), refs[k:k + 8]), strict=True):
+                    if img is not None:
+                        b.add(img)
+                        used.add(h.key)
+        return (b, used) if b.count >= self.cfg.min_reference_images else None
 
     def _incidence(self, acq: Acquisition, look: float) -> float:
         w, s, e, n = self.ctx.cfg.bbox
@@ -189,26 +186,17 @@ class SlopeMonitor:
                 return v
         return 39.0
 
-    def _add(self, acq: Acquisition, history: list[Acquisition], pol: str) -> bool:
-        out = self.root / "sums" / f"{acq.key}_{pol}.npz"
-        if out.exists():
-            return False
-        refs = self.references(acq, history)
-        if len(refs) < self.cfg.min_reference_images:
-            return False
+    def _sums_path(self, acq: Acquisition, pol: str, year: int) -> Path:
+        return self.root / "sums" / f"ref{year}" / f"{acq.key}_{pol}.npz"
+
+    def _add(self, acq: Acquisition, pol: str, year: int, builder: S.ReferenceBuilder, common: S.Reference,
+             used: set[str]) -> bool:
         img = self._image(acq, pol)
         if img is None:
             return False
-        b = S.ReferenceBuilder(self.grid.shape)
-        with ThreadPoolExecutor(self.ctx.settings.io_workers) as ex:
-            for k in range(0, len(refs), 8):  # a few at a time: one image is tens of MB
-                for r in ex.map(lambda a: self._image(a, pol), refs[k:k + 8]):
-                    if r is not None:
-                        b.add(r.astype("float32"))
-        if b.count < self.cfg.min_reference_images:
-            return False
-        ref = b.build(self.grid.res)
-        img = img.astype("float32")
+        # an image of the reference year is measured against the others only
+        ref = builder.without(img).build(self.grid.res) if acq.key in used else common
+        out = self._sums_path(acq, pol, year)
         tr = self.terrain
         look = S.LOOK_AZIMUTH.get(acq.orbit_state or "", 280.5)
         inc = self._incidence(acq, look)
@@ -230,26 +218,33 @@ class SlopeMonitor:
         """Process every image not yet summed, then evaluate all slopes as of ``end``."""
         say = progress or (lambda m: log.info(m))
         end = end or datetime.now(UTC)
-        since = end - timedelta(days=since_days or self.cfg.history_days + 365)
-        start = since - timedelta(days=366 * self.cfg.reference_years + self.cfg.reference_half_days)
-        acqs: list[Acquisition] = []
+        year = end.year - 1
+        since = end - timedelta(days=since_days or 2 * self.cfg.history_days)
+        since = max(since, datetime.fromisoformat(self.cfg.not_before).replace(tzinfo=UTC))
+        start = min(since, datetime(year, 1, 1, tzinfo=UTC))
+        found: list[Acquisition] = []
         t = start
         while t < end:  # yearly queries stay below the catalogue's item cap
             t2 = min(t + timedelta(days=365), end)
-            acqs += group_acquisitions(self.catalog.search_s1(self.ctx.cfg.bbox, t, t2))
+            found += group_acquisitions(self.catalog.search_s1(self.ctx.cfg.bbox, t, t2))
             t = t2
-        acqs = sorted({a.key: a for a in acqs}.values(), key=lambda a: a.datetime)
-        # track by track, so that consecutive dates share the references held in memory
-        todo = sorted((a for a in acqs if a.datetime >= since), key=lambda a: (a.relative_orbit or 0, a.datetime))
+        acqs = sorted({a.key: a for a in found}.values(), key=lambda a: a.datetime)
         res_added = 0
-        for k, acq in enumerate(todo, 1):
+        for orbit in sorted({a.relative_orbit or 0 for a in acqs}):
+            track = [a for a in acqs if (a.relative_orbit or 0) == orbit]
             for pol in self.cfg.polarisations:
-                try:
-                    res_added += self._add(acq, acqs, pol)
-                except Exception as e:  # one unreadable image must not stop monitoring; retried next cycle
-                    log.error("slope image %s %s failed: %s", acq.key, pol, e)
-            if k % 20 == 0:
-                say(f"slopes {self.ctx.cfg.id}: {k}/{len(todo)} images")
+                todo = [a for a in track if a.datetime >= since and not self._sums_path(a, pol, year).exists()]
+                made = self.reference(track, track[0].relative_orbit, pol, year) if todo else None
+                if made is None:
+                    continue
+                common = made[0].build(self.grid.res)
+                for k, acq in enumerate(todo, 1):
+                    try:
+                        res_added += self._add(acq, pol, year, made[0], common, made[1])
+                    except Exception as e:  # one unreadable image must not stop monitoring; retried next cycle
+                        log.error("slope image %s %s failed: %s", acq.key, pol, e)
+                    if k % 20 == 0:
+                        say(f"slopes {self.ctx.cfg.id} track {orbit}: {k}/{len(todo)} images")
         res = self.evaluate(end)
         res.images_added = res_added
         return res
@@ -257,7 +252,7 @@ class SlopeMonitor:
     def series(self, end: datetime) -> dict[str, np.ndarray] | None:
         """Standardised score of every slope unit for every pass up to ``end``."""
         groups: dict[tuple[int, str], list] = defaultdict(list)
-        for p in sorted((self.root / "sums").glob("*.npz")):
+        for p in sorted((self.root / "sums" / f"ref{end.year - 1}").glob("*.npz")):
             if p.name.endswith(".part.npz"):
                 continue
             with np.load(p) as z:
@@ -273,7 +268,7 @@ class SlopeMonitor:
             r = T.solve_series(np.stack([r[1] for r in rows]), self.cfg.unit_cells)
             y = T.remove_common_mode(r["slip"], r["se"], pe, pn, tr["c_elev"])
             y[:, np.hypot(pe, pn) < self.cfg.min_sensitivity] = np.nan
-            per[f"R{orbit:03d}"].append((days, *T.causal_residual(y, days, window=self.cfg.history_days)))
+            per[f"R{orbit:03d}"].append((days, *T.shared_mode_scores(y, days, modes=self.cfg.shared_patterns, window=self.cfg.history_days)))
         if not per:
             return None
         out = T.merge_looks(per)

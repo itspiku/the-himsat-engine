@@ -97,7 +97,7 @@ slopes:
   false_alarms_per_year: 5.0     # nominal budget for ALL slopes of one area together
   unit_cells: 3                  # slope unit = 3 x 300 m
   polarisations: [VV]            # add VH for slightly lower noise at twice the download
-  reference_years: 3             # same-season reference images from this many earlier years
+  shared_patterns: 3             # scene-wide patterns (geocoding changes, weather) removed from every slope
   history_days: 730              # each slope is compared with its own last two years
 
 quality:

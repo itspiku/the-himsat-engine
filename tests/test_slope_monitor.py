@@ -81,10 +81,14 @@ def test_moving_slope_stands_out_and_update_is_incremental(monkeymodule, tmp_pat
     assert m.save(res).exists()
 
 
-def test_references_never_include_the_recent_past():
-    m = P.SlopeMonitor.__new__(P.SlopeMonitor)
-    m.cfg = P.SlopeConfig()
-    acqs = [Acquisition("S1", i.id, i.datetime, "S1A", 85, "ascending", [i]) for i in FakeCatalog().search_s1(None, datetime(2020, 1, 1, tzinfo=UTC), END)]
-    refs = m.references(acqs[-1], acqs)
-    assert len(refs) >= 15
-    assert max(r.datetime for r in refs) < acqs[-1].datetime - timedelta(days=300)
+def test_reference_year_is_complete_and_leaves_the_image_itself_out(monkeymodule, tmp_path_factory):
+    m = _world(monkeymodule, tmp_path_factory.mktemp("ref"), slip_m=0.0)
+    scenes = FakeCatalog().search_s1(None, datetime(2020, 1, 1, tzinfo=UTC), END)
+    acqs = [Acquisition("S1", i.id.replace(":", ""), i.datetime, "S1A", 85, "ascending", [i]) for i in scenes]
+    b, used = m.reference(acqs, 85, "VV", 2024)
+    assert used == {a.key for a in acqs if a.datetime.year == 2024}
+    img = m._image(next(a for a in acqs if a.key in used), "VV")
+    left = b.without(img)
+    assert left.count == b.count - 1
+    np.testing.assert_allclose(left.s + np.nan_to_num(img), b.s, atol=1e-3)
+    assert m.reference(acqs, 85, "VV", 2019) is None
