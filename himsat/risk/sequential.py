@@ -20,7 +20,13 @@ set ``b = K·n/F``.
 
 The guarantee assumes that a quiet slope's scores are exchangeable in time. Snow, seasons and slow creep
 break that to some degree, so the budget is *nominal*, and the real false-alarm rate must be audited on
-quiet years (``research/audit.py``).
+quiet years (``research/experiments.py audit``).
+
+**Short signals.** Slopes that fail usually speed up only in their last weeks. For such short signals the mean of
+the last few passes finds more than slow accumulation does. :func:`network_thresholds` calibrates it: the
+largest value over the whole network at each pass is ranked against the largest values of earlier passes.
+If quiet passes are exchangeable in time, the share of passes with a false alarm is at most the chosen one,
+however many slopes there are and however they depend on each other.
 """
 
 from __future__ import annotations
@@ -88,6 +94,59 @@ class ConformalSR:
     def reset(self, where: np.ndarray) -> None:
         """Start again after an alarm has been handled. The slope's history is kept."""
         self.m[:, where] = 0.0
+
+
+def short_average(z: np.ndarray, passes: int = 3) -> np.ndarray:
+    """Standardised mean of each slope's last ``passes`` scores, at every pass on which it was seen.
+
+    ``z``: (pass, slope). Slopes not seen at a pass, or with too few scores so far, are −inf there.
+    """
+    out = np.full(z.shape, -np.inf)
+    last = np.full((passes, z.shape[1]), np.nan)
+    for t, s in enumerate(z):
+        ok = np.isfinite(s)
+        last[1:, ok] = last[:-1, ok]
+        last[0, ok] = s[ok]
+        v = last.sum(axis=0) / np.sqrt(passes)
+        out[t] = np.where(ok & np.isfinite(v), v, -np.inf)
+    return out
+
+
+def own_spread(s: np.ndarray, quantile: float = 0.9, min_passes: int = 15) -> np.ndarray:
+    """How much wider than normal each slope's past values spread (≥ 1), using earlier passes only.
+
+    Restless slopes then need stronger motion to alarm and do not raise the bar for all others. The first
+    ``min_passes`` rows are infinite: nothing can alarm before there is a past.
+    """
+    normal = 1.2815515655446004  # 90 % quantile of the standard normal
+    out = np.full(s.shape, np.inf)
+    past = np.where(np.isfinite(s), s, np.nan)
+    for t in range(min_passes, len(s)):
+        seen = np.isfinite(past[:t]).any(axis=0)
+        q = np.full(s.shape[1], normal)
+        if seen.any():
+            q[seen] = np.nanquantile(past[:t, seen], quantile, axis=0)
+        out[t] = np.maximum(q / normal, 1.0)
+    return out
+
+
+def network_thresholds(level: np.ndarray, looks_per_year: float, false_alarms_per_year: float,
+                       first: int = 15) -> np.ndarray:
+    """Alarm threshold of every pass from the network maxima of the passes before it.
+
+    An alarm needs a value above the k-th largest earlier maximum, k = ⌊α(n+1)⌋ with α = alarms per pass.
+    With too few earlier passes (n < 1/α − 1) the threshold is infinite.
+    """
+    if min(looks_per_year, false_alarms_per_year) <= 0:
+        raise ValueError("looks and budget must be positive")
+    alpha, top = min(false_alarms_per_year / looks_per_year, 1.0), level.max(axis=1)
+    out = np.full(len(level), np.inf)
+    for t in range(first, len(level)):
+        past = np.sort(top[first:t][np.isfinite(top[first:t])])[::-1]
+        k = int(np.floor(alpha * (len(past) + 1) + 1e-9))
+        if k >= 1 and len(past):
+            out[t] = past[min(k, len(past)) - 1]
+    return out
 
 
 def looks_to_alarm(threshold: float, history: int, kappas: tuple[float, ...] = KAPPAS) -> int:

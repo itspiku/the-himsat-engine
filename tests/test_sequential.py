@@ -64,3 +64,45 @@ def test_threshold_delay_and_interval():
     assert 4 <= looks_to_alarm(54000, 150) <= 7
     lo, hi = poisson_interval(0, 1000)
     assert lo == 0 and hi == pytest.approx(3.689 / 1000, rel=1e-3)
+
+
+def _passes(seed, n=600, k=200, common=0.6):
+    """Heavy-tailed scores that share most of their noise across slopes."""
+    rng = np.random.default_rng(seed)
+    return common * rng.standard_t(4, (n, 1)) + (1 - common) * rng.standard_t(4, (n, k))
+
+
+def test_network_threshold_keeps_the_budget_for_dependent_heavy_tailed_slopes():
+    from himsat.risk.sequential import network_thresholds, own_spread, short_average
+
+    looks, budget, alarms, seen = 90.0, 5.0, 0, 0
+    for seed in range(12):
+        s = short_average(_passes(seed), 3)
+        lv = np.where(np.isfinite(s), s / own_spread(s), -np.inf)
+        thr = network_thresholds(lv, looks, budget)
+        ok = np.isfinite(thr)
+        alarms += int((lv.max(axis=1)[ok] > thr[ok]).sum())
+        seen += int(ok.sum())
+    assert 0.4 * budget < alarms / seen * looks < 1.4 * budget
+
+
+def test_short_average_finds_a_brief_acceleration():
+    from himsat.risk.sequential import network_thresholds, own_spread, short_average
+
+    z = np.random.default_rng(5).normal(size=(300, 500))
+    z[280:, 42] += np.linspace(1, 8, 20)
+    s = short_average(z, 3)
+    lv = np.where(np.isfinite(s), s / own_spread(s), -np.inf)
+    hit = lv > network_thresholds(lv, 90, 5)[:, None]
+    assert hit[285:295, 42].any()
+    assert np.delete(hit[280:], 42, axis=1).any(axis=1).mean() < 0.2
+
+
+def test_network_threshold_ignores_the_future():
+    from himsat.risk.sequential import network_thresholds, short_average
+
+    z = _passes(9, n=200)
+    later = z.copy()
+    later[150:] *= 10
+    a, b = (network_thresholds(short_average(x, 3), 90, 5) for x in (z, later))
+    np.testing.assert_array_equal(a[:151], b[:151])
