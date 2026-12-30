@@ -55,6 +55,17 @@ def health(db: Session = Depends(get_db), settings: Settings = Depends(get_setti
                          "finished_at": last.finished_at} if last else None}
 
 
+@router.get("/slopes")
+def slopes(aoi: str, settings: Settings = Depends(get_settings_dep)) -> dict:
+    """Slope units of one area with their accumulated evidence of acceleration (GeoJSON)."""
+    if aoi not in load_aois():
+        raise HTTPException(404, "unknown area")
+    path = settings.products_dir / aoi / "slopes" / "latest.geojson"
+    if not path.exists():
+        return {"type": "FeatureCollection", "features": [], "properties": {"aoi": aoi, "units": 0}}
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
 @router.get("/aois")
 def aois() -> list[dict]:
     return [{"id": a.id, "name": a.name, "name_ne": a.name_ne, "bbox": a.bbox} for a in load_aois().values()]
