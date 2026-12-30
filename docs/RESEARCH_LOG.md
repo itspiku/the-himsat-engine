@@ -245,3 +245,10 @@ the failure (scene-wide statistics, reference 2025):
 The protocol wants ten reference images inside the same archive version as the evaluated images. Only
 4 – 6 images per track exist between the change of satellite and the failure. Any comparison of images from
 before and after late June 2026 in this archive shows metres of apparent slope motion that is not motion.
+
+### Held-out test 1, Rasuwa, secondary analysis (Amendment 1): no detection
+
+Levelled across the 2026 archive changes; three tracks, 24 passes in the last 90 days, 23 slope units within
+1 km of the source. No alarm near the source at budgets 2, 5 or 20. Highest level near the source 2.33;
+threshold at the end 7.15 (budget 5). Elsewhere in the area: 10 alarm passes in 0.65 years, about three times
+the nominal budget of 5 a year, as warned in the amendment. This is the result the protocol expected.

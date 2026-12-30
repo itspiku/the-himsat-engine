@@ -1,0 +1,66 @@
+{
+ "event": "rasuwa",
+ "mode": "levelled",
+ "usable_since": "2022-08-01",
+ "version_changes": {
+  "R019": [
+   "2026-06-25"
+  ],
+  "R085": [
+   "2024-03-28",
+   "2025-11-18",
+   "2026-03-30"
+  ],
+  "R121": [
+   "2026-07-02"
+  ]
+ },
+ "evaluable": true,
+ "tracks": [
+  "R019",
+  "R085",
+  "R121"
+ ],
+ "units": 5582,
+ "units_near": 23,
+ "passes_last_90_d": 24,
+ "budgets": {
+  "5": {
+   "detected": false,
+   "lead_days": null,
+   "threshold_finite": true,
+   "chance": 0.027,
+   "highest_level_near": 2.33,
+   "threshold_at_end": 7.15,
+   "alarm_passes_in_area": 10,
+   "episodes_in_area": 10,
+   "evaluated_years": 0.65
+  },
+  "2": {
+   "detected": false,
+   "lead_days": null,
+   "threshold_finite": true,
+   "chance": 0.0,
+   "highest_level_near": 2.33,
+   "threshold_at_end": 8.75,
+   "alarm_passes_in_area": 5,
+   "episodes_in_area": 3,
+   "evaluated_years": 0.65
+  },
+  "20": {
+   "detected": false,
+   "lead_days": null,
+   "threshold_finite": true,
+   "chance": 0.213,
+   "highest_level_near": 2.33,
+   "threshold_at_end": 4.51,
+   "alarm_passes_in_area": 14,
+   "episodes_in_area": 21,
+   "evaluated_years": 0.65
+  }
+ },
+ "share_of_slopes_above_source": {
+  "median": 1.0,
+  "last": 0.153
+ }
+}

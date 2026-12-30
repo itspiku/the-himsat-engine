@@ -92,7 +92,7 @@ def main(event: str, mode: str = "strict") -> None:
                 "threshold_at_end": round(float(thr[last][-1]), 2),
                 "alarm_passes_in_area": len(set(t.tolist())), "episodes_in_area": X.clusters([(int(a) + i0, int(b)) for a, b in zip(t, h, strict=True)], sc.day, sc.ncol),
                 "evaluated_years": round(p["years"], 2)}
-        rank = [(lv[t][p["units"]] >= lv[t][near].max()).mean() for t in np.flatnonzero(last) if near.any()]
+        rank = [(lv[t][p["units"]] >= lv[t][near].max()).mean() for t in np.flatnonzero(last) if near.any() and np.isfinite(lv[t][near]).any()]
         out["share_of_slopes_above_source"] = {"median": round(float(np.median(rank)), 3), "last": round(float(rank[-1]), 3)} if rank else None
         np.savez_compressed(C.DATA / name / f"heldout_{event}_{mode}.npz", day=sc.day, track=sc.looks["track"], level=lv.astype("float32"),
                             z=z.astype("float32"), slip=sc.looks["slip"].astype("float32"), sd=sc.looks["sd"].astype("float32"),
