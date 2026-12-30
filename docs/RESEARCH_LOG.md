@@ -54,3 +54,45 @@ Matched-control detection limits (Sah), negative controls (Ming & Du), injection
 2. Sequential detector (e-detector, Shin, Ramdas & Rinaldo) with a network false-alarm budget.
 3. Freeze the protocol in git **before** running 2026 or any event.
 4. Test on Rasuwa 2026, control areas and other events. Then integrate and write the paper.
+
+## 31 Dec 2026: method
+
+**Measurement** (`himsat/detect/slip.py`, `slip_series.py`). Slip is fitted directly against a mean of
+same-season images from the three previous years, using the apparent shift that each radar track would
+show for downslope motion. Synthetic checks: bias under 1 % after replacing the two-point image gradient
+(it overstated slip by 7 %). Incidence computed from the scene footprint agrees with published angles
+within 0.5° on all three tracks (near-edge constant set to 31.2° on these same three tracks).
+
+**First look at real noise** (4 km test area near Langtang Lirung, 2024–2025 only): position scatter over a
+900 m unit is 0.50, 0.50 and 0.66 m on tracks 19, 85 and 121 after common-mode removal, about 0.06 pixel.
+Lag-1 autocorrelation is about 0.1.
+
+**Alarm** (`himsat/risk/sequential.py`). Conformal rank → bet → Shiryaev–Roberts, averaged over whole
+detectors. P(false alarm within n looks) ≤ n/b, so b = K·n/F keeps the expected number of false alarms
+per year at or below F for K slopes, without assuming independence *between slopes*. It does assume that
+one quiet slope's scores are exchangeable in time. That is approximate, so it has to be audited.
+
+**Data split, fixed before any result was seen**
+
+| Use | Data |
+|---|---|
+| Development | Lhende/Langtang and Khumbu, up to end of 2023 |
+| False-alarm audit | the same areas, 2024–2025 |
+| Held out | Rasuwa 2026; Chamoli 2021; Blatten 2025; Piz Scerscen 2024; Brienz 2023 |
+
+`research/common.py` refuses to load held-out data until `research/PROTOCOL.md` exists.
+The four small-area noise figures above came from 2024–2025, which is audit data. No design choice was
+made from them.
+
+**Compute.** Kaggle works with the project token but has no internet access until the account is
+phone-verified, so downloads run locally (`research/areas.sh`, restartable, about 5 MB/s).
+
+### Next steps
+
+1. When `data/research/areas.log` shows lhende VV summed: `python research/experiments.py dev lhende`
+   (set `PYTHONPATH=".;research"`), choose the design, then `audit`.
+2. Write and commit `research/PROTOCOL.md`: design, budget, events, and what counts as a detection.
+3. Run the held-out events once. Record the results here whatever they are.
+4. Integrate: pipeline stage, database table, API, map layer, alerts.
+5. Paper in `paper/`, with references checked against Crossref or the source page.
+6. Start the prospective test: frozen rule on live data from 1 January 2027.
