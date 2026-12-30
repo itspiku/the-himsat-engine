@@ -161,3 +161,27 @@ geocoding step, which the method absorbs. Caveats: 1.6 years of one track cannot
 well; the reference used here is the year 2025, which is not causal, so the runs that count use a
 reference year that ends before the evaluated period; and loss of real motion must be measured by
 injection. Track 85 has the same archive problem: 4.9 m before 23 July 2020, consistent afterwards.
+
+### Finding 5: version changes are abrupt, datable and visible in the match quality
+
+Against a 2021 reference, median jump across slopes (five images before / after):
+
+| Track | Change | Jump | Match to the reference (`gain`) |
+|---|---|---|---|
+| 19 | 9 – 21 July 2022 | 3.7 m | 0.98 → 0.66 |
+| 85 | 21 Dec 2021 – 2 Jan 2022 | 6.4 m | 0.99 → 0.86 |
+| 121 | 6 – 18 Oct 2020 | 7.2 m | (before the reference year) |
+| 121 | 16 – 28 July 2022 | 7.7 m | 0.99 → 0.68 |
+
+Consequence: with a reference from before a change, three tracks gave 21 alarm episodes a year against a
+budget of 5, and an injected 4 m slip was found in only 15 % of cases. Pattern removal does not rescue a
+bad reference. Rule adopted: use only images after the latest version change of a track, reference included.
+Development therefore uses August 2022 – December 2023 with a 2023 reference (images of the reference year
+are left out of their own reference). The audit stays 2024 – 2025 as fixed in advance.
+
+### Finding 6: which estimator (corrected warp test, 19 pairs, track 19)
+
+Slip-equivalent error of a 36-day difference (quartiles, m): stacked correlation curves 0.47 / **0.69** /
+1.01; v1.0 0.49 / 0.79 / 2.08; pooled least squares 0.57 / 0.83 / 1.24 at best. Responses to 1 m of true
+slip are 0.74 – 0.94. Least squares does not win. Stacked curves (`research/profile_sums.py`) are the
+candidate to beat as a full time series.
