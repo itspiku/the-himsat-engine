@@ -31,6 +31,10 @@ PROTOCOL = ROOT / "research" / "PROTOCOL.md"
 DEV_END = {"smoke": "2026-01-01", "lhende": "2026-01-01", "khumbu": "2026-01-01"}
 
 
+# lowest watched ground: steep rock and ice above the valleys
+WATCH_MIN_ELEV = {"smoke": 3300, "lhende": 3300, "khumbu": 3300, "chamoli": 3300, "blatten": 2000, "scerscen": 2000, "brienz": 1000}
+
+
 def day(s: str) -> float:
     return datetime.fromisoformat(s).replace(tzinfo=UTC).timestamp() / 86400
 
@@ -47,6 +51,7 @@ class Track:
     sums: np.ndarray  # (time, sum, row, col)
     pe: np.ndarray  # cell-mean apparent shift per metre of slip
     pn: np.ndarray
+    n: np.ndarray | None = None  # chips per cell (correlation curves only)
 
 
 @dataclass
@@ -67,8 +72,10 @@ class Area:
         return r // k, c // k
 
 
-def load(name: str, heldout: bool = False, ref: int | None = None) -> Area:
-    """``ref``: sums measured against one reference year (fixed_sums.py) instead of the moving reference."""
+def load(name: str, heldout: bool = False, ref: int | None = None, kind: str = "R") -> Area:
+    """``ref``: sums measured against one reference year (fixed_sums.py) instead of the moving reference.
+
+    ``kind``: "R" least-squares sums, "P" correlation curves (profile_sums.py)."""
     d = DATA / name
     meta = json.loads((d / "meta.json").read_text())
     st = np.load(d / "static.npz")
@@ -78,11 +85,12 @@ def load(name: str, heldout: bool = False, ref: int | None = None) -> Area:
     cut = np.inf if heldout else day(DEV_END[name])  # KeyError = area is entirely held out
     tracks = []
     for t in meta["tracks"]:
-        path = (d / f"ref{ref}" if ref else d) / f"R{t['orbit']:03d}_{t['pol']}.npz"
+        path = (d / f"ref{ref}" if ref else d) / f"{kind}{t['orbit']:03d}_{t['pol']}.npz"
         if not path.exists():
             continue
         z = np.load(path)
         k = z["day"] < cut
         pe, pn = S.slip_sensitivity(st["slope"], aspect, t["incidence"], S.LOOK_AZIMUTH[t["state"]])
-        tracks.append(Track(f"R{t['orbit']:03d}", t["pol"], z["day"][k], z["sums"][k], pe, pn))
+        tracks.append(Track(f"R{t['orbit']:03d}", t["pol"], z["day"][k], z["sums" if kind == "R" else "prof"][k], pe, pn,
+                            z["n"][k] if kind == "P" else None))
     return Area(name, tracks, st["elev"], st["slope"], aspect, meta)
