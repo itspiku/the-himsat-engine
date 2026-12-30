@@ -230,3 +230,18 @@ The budget holds in Khumbu and is exceeded twofold in Lhende. As fixed in the pr
 it is and held-out results are read with the audited rate. The slow comparator exceeds its budget in both
 areas (12.0 and 9.5 a year at budget 5), although its nominal guarantee looks stricter. `z >= 3` would have
 fired somewhere on 98 % / 93 % of passes.
+
+### Held-out test 1, Rasuwa: NOT EVALUABLE under the frozen protocol
+
+No score near the source has been looked at. The archive changes on all three tracks in the months before
+the failure (scene-wide statistics, reference 2025):
+
+| Track | Change | Jump across slopes | Usual | What happened |
+|---|---|---|---|---|
+| 19 | 18 → 25 June 2026 | 1.6 m | 0.30 m | Sentinel-1D replaces 1A |
+| 121 | 25 June → 2 July 2026 | 2.2 m | 0.50 m | Sentinel-1D replaces 1A |
+| 85 | 23 April → 5 May 2026 | 9.1 m | 0.55 m | same satellite; match falls from 0.73 to 0.15 |
+
+The protocol wants ten reference images inside the same archive version as the evaluated images. Only
+4 – 6 images per track exist between the change of satellite and the failure. Any comparison of images from
+before and after late June 2026 in this archive shows metres of apparent slope motion that is not motion.
