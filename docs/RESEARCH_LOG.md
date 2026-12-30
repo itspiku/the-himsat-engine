@@ -252,3 +252,10 @@ Levelled across the 2026 archive changes; three tracks, 24 passes in the last 90
 1 km of the source. No alarm near the source at budgets 2, 5 or 20. Highest level near the source 2.33;
 threshold at the end 7.15 (budget 5). Elsewhere in the area: 10 alarm passes in 0.65 years, about three times
 the nominal budget of 5 a year, as warned in the amendment. This is the result the protocol expected.
+
+### Held-out test 2, Chamoli 2021 (strict): evaluable on tracks 56 and 129, no detection
+
+15 passes in the last 90 days, 34 slope units within 1 km. No alarm near the source, and none anywhere in
+the area in 0.52 years, at any budget. Highest level near the source 2.47, threshold 7.35. The best unit near
+the source ranked in the top 3 % of all slopes in the median pass, 1.2 % in the last one. That is a
+description after the fact, not a detection.

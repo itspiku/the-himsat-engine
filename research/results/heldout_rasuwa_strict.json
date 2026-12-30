@@ -1,6 +1,10 @@
 {
  "event": "rasuwa",
  "mode": "strict",
- "usable_since": "2026-07-02",
+ "usable_since": {
+  "R019": null,
+  "R085": null,
+  "R121": null
+ },
  "evaluable": false
 }
