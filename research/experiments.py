@@ -37,8 +37,8 @@ class Prepared:
         self.watch = (area.elev >= 3300) & (area.slope >= 20)
         self.series = []
         for tr in area.tracks:
-            r = C.solve(tr.sums, g.size)
-            y = C.remove_common_mode(r["slip"], r["se"], tr, area.elev, g.order)
+            r = C.solve_series(tr.sums, g.size)
+            y = C.remove_common_mode(r["slip"], r["se"], tr.pe, tr.pn, area.elev, g.order)
             y[:, np.hypot(tr.pe, tr.pn) < g.min_sens] = np.nan
             self.series.append((tr, r["slip"] - y, np.isnan(y)))
 
@@ -49,25 +49,13 @@ class Prepared:
             sums = tr.sums
             if slip_of is not None:
                 sums = inject(sums, slip_of(tr.day), where)
-            y = C.solve(sums, self.g.size)["slip"] - cm
+            y = C.solve_series(sums, self.g.size)["slip"] - cm
             y[bad] = np.nan
             per.setdefault(tr.name, []).append(
                 (tr.day, *C.causal_residual(y, tr.day, window=self.g.window, gap=self.g.gap, trend_prior=self.g.trend_prior)))
-        rows = []
-        for name, ps in per.items():
-            for d in sorted({round(x, 3) for p in ps for x in p[0]}):
-                num, den = 0.0, 0.0
-                for dd, res, sd in ps:
-                    k = np.flatnonzero(np.abs(dd - d) < 2e-3)
-                    if k.size:
-                        ok = np.isfinite(res[k[0]])
-                        w = np.where(ok, 1.0 / np.nan_to_num(sd[k[0]], nan=1.0)**2, 0.0)
-                        num, den = num + w * np.nan_to_num(res[k[0]]), den + w
-                rows.append((d, name, np.where(den > 0, num / np.sqrt(np.maximum(den, 1e-9)), np.nan)))
-        rows.sort(key=lambda r: r[0])
-        s = np.stack([r[2] for r in rows])
-        s[:, ~self.watch] = np.nan
-        return {"day": np.array([r[0] for r in rows]), "track": np.array([r[1] for r in rows]), "z": s}
+        out = C.merge_looks(per)
+        out["z"][:, ~self.watch] = np.nan
+        return out
 
 
 def inject(sums: np.ndarray, slip: np.ndarray, where: np.ndarray) -> np.ndarray:
