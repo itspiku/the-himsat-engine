@@ -1,7 +1,8 @@
 """Interferometric SAR (InSAR) deformation via ASF HyP3 on-demand processing (optional).
 
 Sentinel-1 amplitude offset tracking resolves a few cm/day. Many slope-failure precursors are
-slower: the published precursor of the 26 August 2026 Lhende Khola collapse was ~10 mm/month.
+slower. For the 26 August 2026 Lhende Khola collapse, published estimates range from no
+site-specific signal to tens of centimetres in seven weeks (sources: docs/RESEARCH_LOG.md).
 Interferometry measures line-of-sight (LOS) motion at the mm level. Running it means
 processing SLC data, which HyP3 does for free in the cloud (it needs a NASA Earthdata login).
 
