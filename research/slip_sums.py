@@ -67,6 +67,26 @@ def write_db(path: Path, db: np.ndarray, grid: Grid) -> None:
     tmp.replace(path)
 
 
+def fetch(acq, pol: str, grid: Grid, cat: Catalog, cache: Path) -> bool:
+    """Download one image into the cache, without keeping it in memory."""
+    path = cache / f"{acq.key}_{pol}.tif"
+    if path.exists():
+        return True
+    try:
+        hrefs = [i.assets[pol] for i in acq.items if pol in i.assets]
+        if not hrefs:
+            return False
+        lin = mosaic([read_to_grid(h, grid, resampling=Resampling.nearest, catalog=cat, cache=False) for h in hrefs])
+        with np.errstate(divide="ignore", invalid="ignore"):
+            db = 10 * np.log10(lin)
+        db[~np.isfinite(db)] = np.nan
+        write_db(path, db, grid)
+        return True
+    except Exception as e:
+        log("skip", acq.key, pol, str(e)[:120])
+        return False
+
+
 def load_track(acqs, pol: str, grid: Grid, cat: Catalog, workers: int, cache: Path) -> tuple[list, list]:
     def one(acq):
         path = cache / f"{acq.key}_{pol}.tif"
@@ -106,6 +126,7 @@ def main() -> None:
     ap.add_argument("--io", type=int, default=12)
     ap.add_argument("--cpu", type=int, default=4)
     ap.add_argument("--max-scenes", type=int, default=0, help="newest N per track (smoke test)")
+    ap.add_argument("--cache-only", action="store_true", help="only download; fixed_sums.py does the sums")
     a = ap.parse_args()
     grid = Grid.from_lonlat_bbox(tuple(a.bbox), 10.0)
     out = Path(a.out) / a.name
@@ -147,6 +168,12 @@ def main() -> None:
         sens = cell_mean(np.hypot(pe, pn))
         for pol in a.pols:
             t0 = time.time()
+            if a.cache_only:
+                with ThreadPoolExecutor(a.io) as ex:
+                    n = sum(ex.map(lambda q, pol=pol: fetch(q, pol, grid, cat, cache), qs))
+                meta["tracks"].append({"orbit": orbit, "state": state, "pol": pol, "incidence": inc, "dates": n})
+                log(f"track {orbit} {pol} inc {inc:.1f}: {n} images cached in {time.time() - t0:.0f}s")
+                continue
             kept, imgs = load_track(qs, pol, grid, cat, a.io, cache)
             log(f"track {orbit} {pol} inc {inc:.1f}: {len(imgs)} images in {time.time() - t0:.0f}s")
             days = np.array([q.datetime.timestamp() / 86400 for q in kept])
@@ -179,6 +206,7 @@ def main() -> None:
             meta["tracks"].append({"orbit": orbit, "state": state, "pol": pol, "incidence": inc, "dates": len(ks)})
             log(f"  {len(ks)} dates summed, {time.time() - t0:.0f}s total")
             (out / "meta.json").write_text(json.dumps(meta, indent=1))
+    (out / "meta.json").write_text(json.dumps(meta, indent=1))
     log("DONE", a.name)
 
 

@@ -24,8 +24,8 @@ class Design:
     size: int = 3  # slope unit = size x 300 m
     order: int = 1  # common-mode polynomial in height
     window: float = 730.0  # days of own history
-    gap: float = 0.0  # days left out before the present
-    trend_prior: float = 1.0  # m/yr of steady creep considered ordinary
+    trend_prior: float = 0.5  # m/yr of steady creep considered ordinary
+    modes: int = 3  # scene-wide patterns removed
     min_sens: float = 0.4
 
 
@@ -40,19 +40,20 @@ class Prepared:
             r = C.solve_series(tr.sums, g.size)
             y = C.remove_common_mode(r["slip"], r["se"], tr.pe, tr.pn, area.elev, g.order)
             y[:, np.hypot(tr.pe, tr.pn) < g.min_sens] = np.nan
-            self.series.append((tr, r["slip"] - y, np.isnan(y)))
+            self.series.append((tr, r["slip"] - y, np.isnan(y), y))
 
     def looks(self, slip_of=None, where: np.ndarray | None = None) -> dict:
         """``slip_of(days)`` metres are added to the base cells in ``where`` before solving."""
         per: dict[str, list] = {}
-        for tr, cm, bad in self.series:
+        for tr, cm, bad, quiet in self.series:
             sums = tr.sums
             if slip_of is not None:
                 sums = inject(sums, slip_of(tr.day), where)
             y = C.solve_series(sums, self.g.size)["slip"] - cm
             y[bad] = np.nan
             per.setdefault(tr.name, []).append(
-                (tr.day, *C.causal_residual(y, tr.day, window=self.g.window, gap=self.g.gap, trend_prior=self.g.trend_prior)))
+                (tr.day, *C.shared_mode_scores(y, tr.day, modes=self.g.modes, window=self.g.window,
+                                               trend_prior=self.g.trend_prior, basis_from=quiet)))
         out = C.merge_looks(per)
         out["z"][:, ~self.watch] = np.nan
         return out
@@ -171,24 +172,32 @@ def completeness(p: Prepared, tfs: list[str], budget: float, slips, duration: fl
     return rows
 
 
-def dev(name: str) -> None:
-    area = C.load(name)
-    designs = {"base": Design(), "600 m unit": Design(size=2), "1500 m unit": Design(size=5), "no common mode": Design(order=-1),
-               "30-day gap": Design(gap=30.0), "1-year history": Design(window=365.0), "no trend": Design(trend_prior=0.01),
-               "3-year history": Design(window=1095.0)}
+DEV = ("2022-06-01", "2024-01-01")
+DEV_FAILURES = ["2022-09-15", "2022-12-20", "2023-04-10", "2023-08-26"]
+
+
+def dev(name: str, ref: str = "2021") -> None:
+    area = C.load(name, ref=int(ref))
+    g = Design()
+    designs = {"base": g, "no patterns": replace(g, modes=0), "1 pattern": replace(g, modes=1), "2 patterns": replace(g, modes=2),
+               "5 patterns": replace(g, modes=5), "600 m unit": replace(g, size=2), "1500 m unit": replace(g, size=5),
+               "no trend": replace(g, trend_prior=0.01), "1-year history": replace(g, window=400.0)}
     out = {}
     for label, g in designs.items():
-        p = Prepared(area, replace(g, order=max(g.order, 0)) if g.order >= 0 else g)
+        p = Prepared(area, g)
         lk = p.looks()
-        fa = false_alarms(p, lk, "2021-07-01", "2024-01-01", 5.0)
-        comp = completeness(p, ["2022-08-26", "2023-02-10", "2023-08-26"], 5.0, (0.5, 1.0, 2.0), 48.0, 3, lk)
-        out[label] = {"design": asdict(g), "false_alarms": fa, "completeness": comp}
-        print(label, json.dumps(fa), "\n   ", [(c["slip_m"], c["detected"], c["detected_7d_ahead"]) for c in comp], flush=True)
-    (C.DATA / name / "dev.json").write_text(json.dumps(out, indent=1))
+        fa = false_alarms(p, lk, *DEV, 5.0)
+        comp = completeness(p, DEV_FAILURES, 5.0, (0.0, 0.5, 1.0, 2.0, 4.0), 48.0, 3, lk)
+        k = (lk["day"] >= C.day(DEV[0])) & (lk["day"] < C.day(DEV[1]))
+        sd = float(np.nanmedian(lk["sd"][k][:, p.watch]))
+        out[label] = {"design": asdict(g), "scatter_m": sd, "false_alarms": fa, "completeness": comp}
+        print(f"{label:15} scatter {sd:.2f} m  alarms/yr {fa['episodes_per_year']} {fa['episodes_ci']}  units {fa['units']} |",
+              " ".join(f"{c['slip_m']}m:{c['detected']:.2f}/{c['detected_7d_ahead']:.2f}" for c in comp), flush=True)
+        (C.DATA / name / "dev.json").write_text(json.dumps(out, indent=1))
 
 
-def audit(name: str) -> None:
-    p = Prepared(C.load(name), Design())
+def audit(name: str, ref: str = "2023") -> None:
+    p = Prepared(C.load(name, ref=int(ref)), Design())
     lk = p.looks()
     rows = [false_alarms(p, lk, "2024-01-01", "2026-01-01", b) for b in (0.5, 1, 2, 5, 10, 20, 50)]
     for r in rows:
@@ -197,4 +206,4 @@ def audit(name: str) -> None:
 
 
 if __name__ == "__main__":
-    {"dev": dev, "audit": audit}[sys.argv[1]](sys.argv[2])
+    {"dev": dev, "audit": audit}[sys.argv[1]](*sys.argv[2:])

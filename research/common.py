@@ -20,6 +20,7 @@ from himsat.detect.slip_series import (  # noqa: F401  (re-exported for the expe
     merge_looks,
     nmad,
     remove_common_mode,
+    shared_mode_scores,
     solve_series,
 )
 
@@ -66,7 +67,8 @@ class Area:
         return r // k, c // k
 
 
-def load(name: str, heldout: bool = False) -> Area:
+def load(name: str, heldout: bool = False, ref: int | None = None) -> Area:
+    """``ref``: sums measured against one reference year (fixed_sums.py) instead of the moving reference."""
     d = DATA / name
     meta = json.loads((d / "meta.json").read_text())
     st = np.load(d / "static.npz")
@@ -76,7 +78,10 @@ def load(name: str, heldout: bool = False) -> Area:
     cut = np.inf if heldout else day(DEV_END[name])  # KeyError = area is entirely held out
     tracks = []
     for t in meta["tracks"]:
-        z = np.load(d / f"R{t['orbit']:03d}_{t['pol']}.npz")
+        path = (d / f"ref{ref}" if ref else d) / f"R{t['orbit']:03d}_{t['pol']}.npz"
+        if not path.exists():
+            continue
+        z = np.load(path)
         k = z["day"] < cut
         pe, pn = S.slip_sensitivity(st["slope"], aspect, t["incidence"], S.LOOK_AZIMUTH[t["state"]])
         tracks.append(Track(f"R{t['orbit']:03d}", t["pol"], z["day"][k], z["sums"][k], pe, pn))
