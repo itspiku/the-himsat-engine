@@ -97,6 +97,28 @@ def causal_residual(y: np.ndarray, days: np.ndarray, *, window: float = 730.0, g
     return res, sd
 
 
+def version_breaks(y: np.ndarray, before: int = 5, after: int = 3, least: float = 1.2, factor: float = 2.5) -> list[int]:
+    """Indices of the first image after each change of the archive's geocoding.
+
+    At a change most slopes jump, each by its own amount. The jump of a slope is the median of the next
+    ``after`` images minus that of the last ``before``; its spread over all slopes is compared with what is
+    usual for the track. Motion of a few slopes does not change that spread.
+    """
+    v = y.reshape(len(y), -1)
+    v = v[:, np.isfinite(v).mean(axis=0) > 0.6]
+    if len(v) < before + after + 5 or v.shape[1] < 50:
+        return []
+    spread = np.full(len(v), np.nan)
+    for i in range(before, len(v) - after + 1):
+        spread[i] = nmad(np.nanmedian(v[i:i + after], axis=0) - np.nanmedian(v[i - before:i], axis=0))
+    bar, out = max(least, factor * float(np.nanmedian(spread))), []
+    for i in np.flatnonzero(spread > bar):
+        lo, hi = max(0, i - before), i + before + 1
+        if spread[i] == np.nanmax(spread[lo:hi]):
+            out.append(int(i))
+    return out
+
+
 MIN_SLOPES_FOR_PATTERNS = 300  # in a smaller scene one moving slope is itself a "scene-wide" pattern
 
 

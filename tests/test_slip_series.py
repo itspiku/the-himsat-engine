@@ -111,3 +111,13 @@ def test_a_small_scene_keeps_the_motion_of_a_large_part():
     y[70:, :9] += 3.0
     res, _ = shared_mode_scores(y, np.arange(80) * 12.0)
     assert np.nanmedian(res[70:74, :9]) > 2.5
+
+
+def test_version_breaks_are_dated_and_single_slopes_are_not_breaks():
+    from himsat.detect.slip_series import version_breaks
+
+    _, _, y = _scene(6)
+    assert version_breaks(y) == [70]
+    quiet = np.random.default_rng(7).normal(0, 0.4, (100, 400, 1))
+    quiet[60:, :5] += 8.0
+    assert version_breaks(quiet) == []

@@ -21,15 +21,15 @@ from scipy import ndimage
 from himsat.detect.slip import ReferenceBuilder
 from himsat.geo.grid import Grid
 
-CHIP, STEP, HALF, CELL = 64, 16, 8, 30  # pixels: chip, chip spacing, largest shift, slope cell
+CHIP, STEP, HALF, CELL = 48, 16, 8, 30  # pixels: chip, chip spacing, largest shift, slope cell
 SLIPS = np.linspace(-12.0, 12.0, 49)  # metres of downslope slip
 MIN_CHIPS, MIN_PEAK = 12, 0.05  # per slope unit
 
 
-def highpass(img: np.ndarray, device: str) -> torch.Tensor:
+def highpass(img: np.ndarray, device: str, chip: int = CHIP) -> torch.Tensor:
     ok = np.isfinite(img)
     a = np.where(ok, img, np.nanmean(img)).astype("float32")
-    a -= ndimage.gaussian_filter(a, CHIP / 6)
+    a -= ndimage.gaussian_filter(a, chip / 6)
     a[~ok] = 0
     return torch.tensor(a, device=device)
 
@@ -38,32 +38,32 @@ class ProfileMatcher:
     """Correlation curves on one track. ``pe``/``pn``: apparent shift per metre of slip (``slip_sensitivity``)."""
 
     def __init__(self, grid: Grid, use: np.ndarray, stable: np.ndarray, pe: np.ndarray, pn: np.ndarray,
-                 device: str | None = None):
+                 device: str | None = None, chip: int = CHIP, step: int = STEP):
         self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
-        self.res, h = grid.res, CHIP // 2
-        self.rows, self.cols = np.arange(h, grid.height - h, STEP), np.arange(h, grid.width - h, STEP)
+        self.res, self.chip, h = grid.res, chip, chip // 2
+        self.rows, self.cols = np.arange(h, grid.height - h, step), np.arange(h, grid.width - h, step)
         ix = np.ix_(self.rows, self.cols)
         self.use, self.stable, self.pe, self.pn = use[ix], stable[ix], pe[ix], pn[ix]
         self.shape = ((grid.height + CELL - 1) // CELL, (grid.width + CELL - 1) // CELL)
         self.cell = (self.rows // CELL)[:, None] * self.shape[1] + (self.cols // CELL)[None, :]
-        w = torch.hann_window(CHIP, periodic=False, device=self.device)
+        w = torch.hann_window(chip, periodic=False, device=self.device)
         self.win = w[:, None] * w[None]
-        f = torch.fft.fftfreq(CHIP, device=self.device) * 2 * np.pi
+        f = torch.fft.fftfreq(chip, device=self.device) * 2 * np.pi
         self.freq = torch.where(f <= -np.pi + 1e-6, 0.0, f)  # the Nyquist term has no defined sub-pixel phase
         self.keep = (f > -np.pi + 1e-6).float()[:, None] * (f > -np.pi + 1e-6).float()[None]
         self.power = torch.fft.fft2(self.win).abs()**2  # overlap of the two windows at each shift
 
     def reference(self, stack: ReferenceBuilder) -> tuple[torch.Tensor, np.ndarray]:
         ok = stack.n >= max(3, 0.7 * stack.count)
-        return highpass(np.where(ok, stack.s / np.maximum(stack.n, 1), np.nan).astype("float32"), self.device), ok
+        return highpass(np.where(ok, stack.s / np.maximum(stack.n, 1), np.nan).astype("float32"), self.device, self.chip), ok
 
     def _spectra(self, a: torch.Tensor, b: torch.Tensor, i: np.ndarray, j: np.ndarray) -> torch.Tensor:
         """Cross-spectra of the chip pairs centred on nodes (i, j)."""
-        h = CHIP // 2
+        h = self.chip // 2
         r, c = torch.tensor(self.rows[i] - h, device=self.device), torch.tensor(self.cols[j] - h, device=self.device)
 
         def chips(x: torch.Tensor) -> torch.Tensor:
-            q = x.unfold(0, CHIP, 1).unfold(1, CHIP, 1)[r, c]
+            q = x.unfold(0, self.chip, 1).unfold(1, self.chip, 1)[r, c]
             q = q - q.mean((1, 2), keepdim=True)
             return torch.fft.fft2(q / q.std((1, 2), keepdim=True).clamp_min(1e-6) * self.win)
 
@@ -71,11 +71,11 @@ class ProfileMatcher:
 
     def _overlap(self) -> torch.Tensor:
         w = torch.fft.fftshift(torch.fft.ifft2(self.power).real)
-        h = CHIP // 2
+        h = self.chip // 2
         return w[h - HALF:h + HALF + 1, h - HALF:h + HALF + 1]
 
     def _surfaces(self, spec: torch.Tensor) -> torch.Tensor:
-        h = CHIP // 2
+        h = self.chip // 2
         cc = torch.fft.fftshift(torch.fft.ifft2(spec).real, dim=(1, 2))[:, h - HALF:h + HALF + 1, h - HALF:h + HALF + 1]
         return cc / self._overlap()
 
@@ -104,9 +104,9 @@ class ProfileMatcher:
 
     def match(self, ref: torch.Tensor, ok_ref: np.ndarray, db: np.ndarray) -> tuple[np.ndarray, np.ndarray, tuple[float, float]]:
         """Sum of curves and number of chips per cell, and the co-registration shift in pixels."""
-        img = highpass(db, self.device)
+        img = highpass(db, self.device, self.chip)
         seen = np.isfinite(db) & ok_ref
-        full = ndimage.uniform_filter(seen.astype("float32"), CHIP)[np.ix_(self.rows, self.cols)] > 0.9
+        full = ndimage.uniform_filter(seen.astype("float32"), self.chip)[np.ix_(self.rows, self.cols)] > 0.9
         dy, dx = self._shift(ref, img, *np.nonzero(full & self.stable))
         size = self.shape[0] * self.shape[1]
         out, cnt = np.zeros((size, len(SLIPS))), np.zeros(size)
