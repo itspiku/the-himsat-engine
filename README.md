@@ -144,15 +144,16 @@ false alarms came from per-pair error estimates that understate the real scatter
 as its noise floor.
 
 **Conclusion:** Sentinel-1 offset tracking (detection limit ≈ 2–5 cm/day over ~1 km²) did not see a
-precursor to this collapse. The published precursor signal was ~10 mm/month creep, about 100× slower,
-and only interferometry measures that. HimSat's value for events like this one rests on the
-**InSAR step** (implemented, needs a NASA Earthdata login) and on fast post-event detection and
+precursor to this collapse. Whether there was one to see is disputed: published estimates range from no
+site-specific signal, through ~10 mm/month, to 40 cm in seven weeks
+([sources](docs/RESEARCH_LOG.md)). HimSat's value for events like this one rests on more sensitive
+measurement (the optional **InSAR step** needs a NASA Earthdata login), fast post-event detection and
 downstream warning. Offset tracking remains useful for surges and fast slope failures.
 
 ### Limitations
 
 * Sentinel-1 offset tracking + watch-cell stacking detects ≈ 2–5 cm/day of coherent motion over
-  ~1 km². Slower precursors (the published InSAR signal was ~10 mm/month) need the optional InSAR
+  ~1 km². Slower precursors need the optional InSAR
   step (`HIMSAT_INSAR_ENABLED`, free NASA Earthdata login). That step is implemented and unit-tested,
   but it hasn't been run against live HyP3 jobs in this repository because it needs credentials.
 * Optical evidence (cracks, turbidity, lake outlines) is unavailable under monsoon cloud. Radar
