@@ -73,12 +73,11 @@ def _passes(seed, n=600, k=200, common=0.6):
 
 
 def test_network_threshold_keeps_the_budget_for_dependent_heavy_tailed_slopes():
-    from himsat.risk.sequential import network_thresholds, own_spread, short_average
+    from himsat.risk.sequential import network_thresholds, slope_scores
 
     looks, budget, alarms, seen = 90.0, 5.0, 0, 0
     for seed in range(12):
-        s = short_average(_passes(seed), 3)
-        lv = np.where(np.isfinite(s), s / own_spread(s), -np.inf)
+        lv = slope_scores(_passes(seed))
         thr = network_thresholds(lv, looks, budget)
         ok = np.isfinite(thr)
         alarms += int((lv.max(axis=1)[ok] > thr[ok]).sum())
@@ -87,12 +86,11 @@ def test_network_threshold_keeps_the_budget_for_dependent_heavy_tailed_slopes():
 
 
 def test_short_average_finds_a_brief_acceleration():
-    from himsat.risk.sequential import network_thresholds, own_spread, short_average
+    from himsat.risk.sequential import network_thresholds, slope_scores
 
     z = np.random.default_rng(5).normal(size=(300, 500))
     z[280:, 42] += np.linspace(1, 8, 20)
-    s = short_average(z, 3)
-    lv = np.where(np.isfinite(s), s / own_spread(s), -np.inf)
+    lv = slope_scores(z)
     hit = lv > network_thresholds(lv, 90, 5)[:, None]
     assert hit[285:295, 42].any()
     assert np.delete(hit[280:], 42, axis=1).any(axis=1).mean() < 0.2

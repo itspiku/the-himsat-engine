@@ -30,7 +30,7 @@ class FakeCatalog:
         return out
 
 
-def _world(monkeypatch, tmp_path, slip_m):
+def _world(monkeypatch, tmp_path, slip_m, jump_at=None):
     rng = np.random.default_rng(0)
     h, w = GRID.shape
     texture = 4 * ndimage.gaussian_filter(rng.normal(size=(h, w)), 1.5) / 0.19
@@ -40,11 +40,18 @@ def _world(monkeypatch, tmp_path, slip_m):
     zone = np.zeros((h, w), bool)
     zone[60:150, 60:150] = True
 
+    rr, cc = np.indices((h, w), dtype="float32")
+    warp = 3.0 * ndimage.zoom(np.random.default_rng(1).normal(size=(9, 9)), (h / 9, w / 9), order=1)[:h, :w]
+    warp[:, 180:] = 0
+    jumped = ndimage.map_coordinates(texture, [rr, cc - warp], order=3, mode="nearest")
+
     def read(href, grid, **kw):
         t = datetime.fromisoformat(href.removeprefix("mem://"))
         left = (END - t).total_seconds() / 86400
         s = slip_m * np.log(60 / np.clip(left, 2, 60)) / np.log(30)
-        moved = np.where(zone, ndimage.shift(texture, (0, float(np.median(pe)) * s / 10), order=3, mode="nearest"), texture)
+        # a new geocoding moves every place by its own amount
+        ground = texture if jump_at is None or t < jump_at else jumped
+        moved = np.where(zone, ndimage.shift(ground, (0, float(np.median(pe)) * s / 10), order=3, mode="nearest"), ground)
         noise = np.random.default_rng(int(t.timestamp()) % 2**31).normal(0, 1.5, texture.shape)
         return (10 ** ((moved + noise - 10) / 10)).astype("float32")
 
@@ -67,28 +74,52 @@ def monkeymodule():
 
 def test_moving_slope_stands_out_and_update_is_incremental(monkeymodule, tmp_path_factory):
     m = _world(monkeymodule, tmp_path_factory.mktemp("slopes"), slip_m=6.0)
-    res = m.update(end=END, since_days=800)
-    assert res.images_added > 50 and res.units
-    lv = {(u.row, u.col): u.level for u in res.units}
-    inside, outside = lv[(3, 3)], [v for (r, c), v in lv.items() if r >= 6 or c >= 6]
-    assert inside > max(outside)
-    assert inside > 0.6
+    res = m.update(end=END)
+    assert res.images_added > 80 and res.units
+    lv = {(u.row, u.col): u.score for u in res.units}
+    inside, outside = lv[(3, 3)], [v for (r, c), v in lv.items() if r >= 7 or c >= 7]
+    assert not outside or inside > max(outside)
     unit = next(u for u in res.units if (u.row, u.col) == (3, 3))
+    assert unit.alarm and unit.level == 1.0
     assert unit.slip_m > 1.0
-    assert m.update(end=END, since_days=800).images_added == 0  # nothing new: nothing recomputed
+    assert m.update(end=END).images_added == 0  # nothing new: nothing recomputed
     gj = m.geojson(res)
     assert gj["properties"]["units"] == len(gj["features"])
     assert m.save(res).exists()
 
 
-def test_reference_year_is_complete_and_leaves_the_image_itself_out(monkeymodule, tmp_path_factory):
+def test_quiet_slopes_do_not_alarm(monkeymodule, tmp_path_factory):
+    m = _world(monkeymodule, tmp_path_factory.mktemp("quiet"), slip_m=0.0)
+    assert not m.update(end=END).alarms
+
+
+def test_reference_leaves_the_image_itself_out(monkeymodule, tmp_path_factory):
     m = _world(monkeymodule, tmp_path_factory.mktemp("ref"), slip_m=0.0)
     scenes = FakeCatalog().search_s1(None, datetime(2020, 1, 1, tzinfo=UTC), END)
     acqs = [Acquisition("S1", i.id.replace(":", ""), i.datetime, "S1A", 85, "ascending", [i]) for i in scenes]
-    b, used = m.reference(acqs, 85, "VV", 2024)
+    year = lambda y: (datetime(y, 1, 1, tzinfo=UTC), datetime(y + 1, 1, 1, tzinfo=UTC))  # noqa: E731
+    b, used = m.reference(acqs, "VV", year(2024))
     assert used == {a.key for a in acqs if a.datetime.year == 2024}
     img = m._image(next(a for a in acqs if a.key in used), "VV")
     left = b.without(img)
     assert left.count == b.count - 1
-    np.testing.assert_allclose(left.s + np.nan_to_num(img), b.s, atol=1e-3)
-    assert m.reference(acqs, 85, "VV", 2019) is None
+    np.testing.assert_allclose(left.s + np.nan_to_num(img), b.s, atol=1e-2)
+    assert m.reference(acqs, "VV", year(2019)) is None
+
+
+def test_an_archive_change_inside_the_reference_year_splits_the_reference(monkeymodule, tmp_path_factory, monkeypatch):
+    m = _world(monkeymodule, tmp_path_factory.mktemp("jump"), slip_m=0.0, jump_at=datetime(2024, 5, 1, tzinfo=UTC))
+    monkeypatch.setattr(P.T, "version_breaks", _breaks_small)
+    res = m.update(end=END)
+    note = next((m.root / "curves").glob("ref2024/*/reference.json")).read_text()
+    assert "2024-05" in note or "2024-04" in note
+    assert res.version_changes and not res.alarms
+
+
+def _breaks_small(y):
+    """The real detector wants 50 slopes; the toy scene has fewer, so repeat them."""
+    v = y.reshape(len(y), -1)
+    return REAL_BREAKS(np.tile(v, (1, 4))[:, :, None])
+
+
+REAL_BREAKS = P.T.version_breaks

@@ -466,7 +466,7 @@ app.add_typer(slopes_app, name="slopes")
 @slopes_app.command("update")
 def slopes_update(aoi_id: str, days: int = typer.Option(None, help="days of history to evaluate (default: 3 years)"),
                   top: int = typer.Option(10, help="slopes to list")) -> None:
-    """Fetch new radar images and update the evidence for every slope. The first run takes hours."""
+    """Fetch new radar images and test every slope for new motion. The first run takes hours."""
     from himsat.config import get_aoi
     from himsat.pipeline.context import AOIContext
     from himsat.pipeline.slip import SlopeMonitor
@@ -474,11 +474,13 @@ def slopes_update(aoi_id: str, days: int = typer.Option(None, help="days of hist
     m = SlopeMonitor(AOIContext(get_aoi(aoi_id), get_settings()))
     res = m.update(since_days=days, progress=console.print)
     m.save(res)
-    console.print(f"{len(res.units)} slope units, {res.images_added} new images, {len(res.alarms)} alarm(s); "
-                  f"threshold {res.threshold:,.0f} for {m.cfg.false_alarms_per_year:g} false alarms/year")
-    t = Table("lat", "lon", "elev (m)", "evidence", "level", "slip (m)", "last look")
-    for u in sorted(res.units, key=lambda u: -u.evidence)[:top]:
-        t.add_row(f"{u.lat:.4f}", f"{u.lon:.4f}", f"{u.elevation_m:.0f}", f"{u.evidence:,.0f}", f"{u.level:.2f}",
+    console.print(f"{len(res.units)} slope units, {res.images_added} new images, {len(res.alarms)} alarm(s) in the last 30 days; "
+                  f"threshold {res.threshold:.2f} for {m.cfg.false_alarms_per_year:g} false-alarm passes/year (nominal)")
+    for track, dates in res.version_changes.items():
+        console.print(f"[yellow]{track}: the image archive changed on {', '.join(dates)}; slopes were levelled there[/yellow]")
+    t = Table("lat", "lon", "elev (m)", "score", "alarm", "slip (m)", "last look")
+    for u in sorted(res.units, key=lambda u: -u.score)[:top]:
+        t.add_row(f"{u.lat:.4f}", f"{u.lon:.4f}", f"{u.elevation_m:.0f}", f"{u.score:.2f}", "yes" if u.alarm else "",
                   f"{u.slip_m:+.2f} ± {u.slip_se_m:.2f}", f"{u.last_look:%Y-%m-%d}")
     console.print(t)
 

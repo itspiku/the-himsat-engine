@@ -136,6 +136,12 @@ def unit_slip(prof: np.ndarray, n: np.ndarray, size: int = 3) -> np.ndarray:
     return np.where(good, SLIPS[i] + off * (SLIPS[1] - SLIPS[0]), np.nan)
 
 
+def match_quality(prof: np.ndarray, n: np.ndarray, where: np.ndarray) -> float:
+    """Typical height of the correlation peak over the cells ``where``: a collapse means a different product."""
+    k = where & (n > 0)
+    return float(np.median(prof[k].max(-1) / n[k])) if k.any() else 0.0
+
+
 def shift_curves(prof: np.ndarray, slip: float) -> np.ndarray:
     """The curves that the same ground would give after ``slip`` more metres of motion (for injections)."""
     i = np.clip(np.arange(len(SLIPS)) - slip / (SLIPS[1] - SLIPS[0]), 0, len(SLIPS) - 1)

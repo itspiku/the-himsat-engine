@@ -130,6 +130,12 @@ def own_spread(s: np.ndarray, quantile: float = 0.9, min_passes: int = 15) -> np
     return out
 
 
+def slope_scores(z: np.ndarray, passes: int = 3) -> np.ndarray:
+    """What is compared with the network threshold: the short average over the slope's own past spread."""
+    s = short_average(z, passes)
+    return np.where(np.isfinite(s), np.where(np.isfinite(s), s, 0.0) / own_spread(s), -np.inf)
+
+
 def network_thresholds(level: np.ndarray, looks_per_year: float, false_alarms_per_year: float,
                        first: int = 15) -> np.ndarray:
     """Alarm threshold of every pass from the network maxima of the passes before it.

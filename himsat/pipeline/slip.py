@@ -1,17 +1,18 @@
-"""Live slope monitoring: slip tracking and sequential evidence for every steep slope of an AOI.
+"""Live slope monitoring: motion of every steep slope of an AOI, with a false-alarm budget.
 
 One update does the following:
 
 1. fetch Sentinel-1 images not seen before (the first run also fetches the history),
-2. turn each new image into slip sums against the mean image of the last complete calendar year,
-3. rebuild every slope's score series and evidence from the stored sums.
+2. match each new image to the mean image of the last complete calendar year (stacked correlation curves),
+3. rebuild every slope's score series and the network-wide alarm threshold from the stored curves.
 
-One reference serves the whole history, because the archive changed its geocoding over the years and a
-reference that mixes versions reports false slips. The reference moves on every January, when all sums are
-rebuilt from the images on disk.
+The archive changes how it places pixels on the terrain from time to time (a new satellite is enough), and
+slopes then appear to jump by metres. Changes are found from the scene as a whole. A reference never mixes
+two versions, and each slope is levelled across a change.
 
 Step 3 recomputes from the start on purpose. It takes seconds, needs no hidden detector state, and lets
-anyone reproduce an alarm from the stored files.
+anyone reproduce an alarm from the stored files. Method, audit and tests: ``docs/RESEARCH_LOG.md`` and
+``research/PROTOCOL.md``.
 """
 
 from __future__ import annotations
@@ -32,6 +33,7 @@ from scipy import ndimage
 from shapely.geometry import shape
 
 from himsat.config import load_yaml
+from himsat.detect import profiles as P
 from himsat.detect import slip as S
 from himsat.detect import slip_series as T
 from himsat.geo.grid import Grid, to_lonlat
@@ -39,10 +41,10 @@ from himsat.ingest.dem import load_dem, slope_aspect
 from himsat.ingest.loader import mosaic, read_to_grid
 from himsat.ingest.stac import Acquisition, Catalog, group_acquisitions
 from himsat.pipeline.context import AOIContext
-from himsat.risk.sequential import ConformalSR, budget_threshold
+from himsat.risk.sequential import network_thresholds, slope_scores
 
 log = logging.getLogger(__name__)
-CELL_PX = 30
+CELL_PX = P.CELL
 SCALE, NODATA = 20.0, -32768  # images are cached as int16 in steps of 0.05 dB
 
 
@@ -53,10 +55,12 @@ class SlopeConfig:
     false_alarms_per_year: float = 5.0
     unit_cells: int = 3
     polarisations: tuple[str, ...] = ("VV",)
-    min_reference_images: int = 12
+    passes: int = 3  # length of the short average that is tested
+    min_reference_images: int = 10
+    min_images: int = 12  # per track before a slope is scored
     history_days: float = 730.0  # each slope is compared with this much of its own past
     shared_patterns: int = 3  # scene-wide patterns removed from every slope
-    not_before: str = "2020-08-01"  # earlier images of the open archive are geocoded inconsistently
+    not_before: str = "2022-08-01"  # the open archive changed its geocoding several times before
     min_sensitivity: float = 0.4
 
     @classmethod
@@ -77,21 +81,19 @@ class SlopeUnit:
     lat: float
     elevation_m: float
     slope_deg: float
-    evidence: float  # Shiryaev-Roberts evidence
-    threshold: float
+    score: float  # highest network-calibrated score in the last 30 days
+    threshold: float  # infinite until enough passes have been seen
     slip_m: float  # displacement beyond the slope's own trend, mean of the last 30 days
     slip_se_m: float
     last_look: datetime
     looks_per_year: float
 
-    @property
-    def level(self) -> float:
-        """Evidence on a 0..1 log scale; 1 = alarm."""
-        return float(np.clip(np.log1p(self.evidence) / np.log1p(self.threshold), 0, 1))
+    alarm: bool = False  # the score was above the threshold of its pass within the last 30 days
 
     @property
-    def alarm(self) -> bool:
-        return self.evidence >= self.threshold
+    def level(self) -> float:
+        """Score relative to the alarm threshold, 0..1."""
+        return 1.0 if self.alarm else float(np.clip(self.score / self.threshold, 0, 0.99))
 
 
 @dataclass
@@ -99,6 +101,7 @@ class SlopeResult:
     units: list[SlopeUnit] = field(default_factory=list)
     threshold: float = 0.0
     images_added: int = 0
+    version_changes: dict[str, list[str]] = field(default_factory=dict)
 
     @property
     def alarms(self) -> list[SlopeUnit]:
@@ -139,7 +142,7 @@ class SlopeMonitor:
 
     # -- images ----------------------------------------------------------------------------
     def _image(self, acq: Acquisition, pol: str) -> np.ndarray | None:
-        """Band-passed dB image, from the disk cache when possible."""
+        """dB image, from the disk cache when possible."""
         path = self.root / "images" / f"{acq.key}_{pol}.tif"
         if path.exists():
             with rasterio.open(path) as src:
@@ -163,11 +166,11 @@ class SlopeMonitor:
                                predictor=2, tiled=True) as dst:
                 dst.write(q, 1)
             tmp.replace(path)
-        return S.condition(db) if np.isfinite(db).mean() >= 0.3 else None
+        return db if np.isfinite(db).mean() >= 0.3 else None
 
-    def reference(self, history: list[Acquisition], orbit: int | None, pol: str, year: int) -> tuple[S.ReferenceBuilder, set[str]] | None:
-        """Mean image of one track over a calendar year, and the acquisitions in it."""
-        refs = [h for h in history if h.relative_orbit == orbit and h.datetime.year == year]
+    def reference(self, track: list[Acquisition], pol: str, window: tuple[datetime, datetime]) -> tuple[S.ReferenceBuilder, set[str]] | None:
+        """Mean image of one track over ``window``, and the acquisitions in it."""
+        refs = [h for h in track if window[0] <= h.datetime < window[1]]
         b, used = S.ReferenceBuilder(self.grid.shape), set()
         with ThreadPoolExecutor(self.ctx.settings.io_workers) as ex:
             for k in range(0, len(refs), 8):  # a few at a time: one image is tens of MB
@@ -186,31 +189,96 @@ class SlopeMonitor:
                 return v
         return 39.0
 
-    def _sums_path(self, acq: Acquisition, pol: str, year: int) -> Path:
-        return self.root / "sums" / f"ref{year}" / f"{acq.key}_{pol}.npz"
+    def _folder(self, orbit: int, pol: str, year: int) -> Path:
+        return self.root / "curves" / f"ref{year}" / f"R{orbit:03d}_{pol}"
 
-    def _add(self, acq: Acquisition, pol: str, year: int, builder: S.ReferenceBuilder, common: S.Reference,
-             used: set[str]) -> bool:
-        img = self._image(acq, pol)
-        if img is None:
-            return False
-        # an image of the reference year is measured against the others only
-        ref = builder.without(img).build(self.grid.res) if acq.key in used else common
-        out = self._sums_path(acq, pol, year)
-        tr = self.terrain
-        look = S.LOOK_AZIMUTH.get(acq.orbit_state or "", 280.5)
-        inc = self._incidence(acq, look)
-        pe, pn = S.slip_sensitivity(tr["slope"], tr["aspect"], inc, look)
-        one = np.zeros(self.grid.shape, dtype=int)
-        te, tn, gain = S.solve_shift(S.accumulate(img, ref, pe, pn, tr["stable"], one, (1, 1)))
-        img = img + gain * (te * ref.de + tn * ref.dn)
-        sums = S.accumulate(img, ref, pe, pn, tr["use"], self.labels, self.cells)
-        out.parent.mkdir(parents=True, exist_ok=True)
-        tmp = out.with_suffix(".part.npz")
-        np.savez_compressed(tmp, sums=np.stack([sums[k] for k in T.KEEP]).astype("float32"), day=_days(acq.datetime),
-                            orbit=acq.relative_orbit or 0, look=look, incidence=inc, shift=np.array([te, tn, gain]))
-        tmp.replace(out)
-        return True
+    def _add_track(self, track: list[Acquisition], pol: str, folder: Path, window: tuple[datetime, datetime],
+                   since: datetime, say: Callable[[str], None]) -> int:
+        """Match every image of one track that has no stored curves yet."""
+        todo = [a for a in track if a.datetime >= since and not (folder / f"{a.key}.npz").exists()]
+        made = self.reference(track, pol, window) if todo else None
+        if made is None:
+            return 0
+        stack, used = made
+        tr, last = self.terrain, track[-1]
+        look = S.LOOK_AZIMUTH.get(last.orbit_state or "", 280.5)
+        inc = self._incidence(last, look)
+        m = P.ProfileMatcher(self.grid, tr["use"], tr["stable"], *S.slip_sensitivity(tr["slope"], tr["aspect"], inc, look))
+        common, added = m.reference(stack), 0
+        folder.mkdir(parents=True, exist_ok=True)
+        for k, acq in enumerate(todo, 1):
+            try:
+                img = self._image(acq, pol)
+                if img is None:
+                    continue
+                # an image of the reference period is measured against the others only
+                ref = m.reference(stack.without(img)) if acq.key in used else common
+                prof, n, shift = m.match(*ref, img)
+                out = folder / f"{acq.key}.npz"
+                tmp = out.with_suffix(".part.npz")
+                np.savez_compressed(tmp, prof=prof.astype("float16"), n=n.astype("uint8"), day=_days(acq.datetime), look=look,
+                                    incidence=inc, shift=np.array(shift))
+                tmp.replace(out)
+                added += 1
+            except Exception as e:  # one unreadable image must not stop monitoring; retried next cycle
+                log.error("slope image %s %s failed: %s", acq.key, pol, e)
+            if k % 20 == 0:
+                say(f"slopes {self.ctx.cfg.id} track {last.relative_orbit}: {k}/{len(todo)} images")
+        return added
+
+    def _positions(self, folder: Path, end: datetime) -> dict | None:
+        """Slip of every slope unit on one track up to ``end``, before archive changes are handled."""
+        rows = []
+        for p in sorted(folder.glob("*.npz")):
+            if p.name.endswith(".part.npz"):
+                continue
+            with np.load(p) as z:
+                if float(z["day"]) <= _days(end):
+                    prof, n = z["prof"].astype("float32"), z["n"].astype("float32")
+                    rows.append((float(z["day"]), P.unit_slip(prof, n, self.cfg.unit_cells), P.match_quality(prof, n, self.watch),
+                                 float(z["incidence"]), float(z["look"])))
+        if len(rows) < self.cfg.min_images:
+            return None
+        rows.sort(key=lambda r: r[0])
+        tr, y = self.terrain, np.stack([r[1] for r in rows])
+        pe, pn = S.slip_sensitivity(tr["c_slope"], tr["c_aspect"], float(np.median([r[3] for r in rows])), rows[0][4])
+        y = T.remove_common_mode(y, np.where(np.isfinite(y), 0.3, np.nan), pe, pn, tr["c_elev"])
+        y[:, (np.hypot(pe, pn) < self.cfg.min_sensitivity) | ~self.watch] = np.nan
+        return {"day": np.array([r[0] for r in rows]), "y": y, "match": np.array([r[2] for r in rows])}
+
+    @property
+    def watch(self) -> np.ndarray:
+        tr, c = self.terrain, self.ctx.cfg
+        return (tr["c_elev"] >= c.watch_min_elevation_m) & (tr["c_slope"] >= c.watch_min_slope_deg)
+
+    def _reference_window(self, track: list[Acquisition], pol: str, folder: Path, since: datetime,
+                          say: Callable[[str], None]) -> int:
+        """Make curves for a track; if the archive changed inside the reference year, keep one side only."""
+        year = int(folder.parent.name.removeprefix("ref"))
+        whole = (datetime(year, 1, 1, tzinfo=UTC), datetime(year + 1, 1, 1, tzinfo=UTC))
+        note = folder / "reference.json"
+        if note.exists():
+            w = json.loads(note.read_text())
+            return self._add_track(track, pol, folder, (datetime.fromisoformat(w["from"]), datetime.fromisoformat(w["to"])), since, say)
+        added, window = self._add_track(track, pol, folder, whole, since, say), whole
+        pos = self._positions(folder, whole[1])
+        if pos is None:
+            return added
+        *_, breaks = T.join_versions(pos["y"], pos["match"])
+        cuts = [datetime.fromtimestamp(pos["day"][i] * 86400 - 3600, UTC) for i in breaks]
+        cuts = [c for c in cuts if whole[0] < c < whole[1]]
+        if cuts:
+            edges = [whole[0], *cuts, whole[1]]
+            count = [sum(a <= q.datetime < b for q in track) for a, b in zip(edges, edges[1:], strict=False)]
+            k = len(count) - 1 - int(np.argmax(count[::-1]))  # the later side wins a tie
+            if count[k] >= self.cfg.min_reference_images:
+                window = (edges[k], edges[k + 1])
+                say(f"slopes {self.ctx.cfg.id}: archive change in {year}; reference limited to {window[0]:%d %b} - {window[1]:%d %b}")
+                for p in folder.glob("*.npz"):
+                    p.unlink()
+                added = self._add_track(track, pol, folder, window, since, say)
+        note.write_text(json.dumps({"from": window[0].isoformat(), "to": window[1].isoformat()}))
+        return added
 
     # -- update ----------------------------------------------------------------------------
     def update(self, end: datetime | None = None, since_days: float | None = None,
@@ -233,66 +301,45 @@ class SlopeMonitor:
         for orbit in sorted({a.relative_orbit or 0 for a in acqs}):
             track = [a for a in acqs if (a.relative_orbit or 0) == orbit]
             for pol in self.cfg.polarisations:
-                todo = [a for a in track if a.datetime >= since and not self._sums_path(a, pol, year).exists()]
-                made = self.reference(track, track[0].relative_orbit, pol, year) if todo else None
-                if made is None:
-                    continue
-                common = made[0].build(self.grid.res)
-                for k, acq in enumerate(todo, 1):
-                    try:
-                        res_added += self._add(acq, pol, year, made[0], common, made[1])
-                    except Exception as e:  # one unreadable image must not stop monitoring; retried next cycle
-                        log.error("slope image %s %s failed: %s", acq.key, pol, e)
-                    if k % 20 == 0:
-                        say(f"slopes {self.ctx.cfg.id} track {orbit}: {k}/{len(todo)} images")
+                res_added += self._reference_window(track, pol, self._folder(orbit, pol, year), since, say)
         res = self.evaluate(end)
         res.images_added = res_added
         return res
 
-    def series(self, end: datetime) -> dict[str, np.ndarray] | None:
+    def series(self, end: datetime) -> dict | None:
         """Standardised score of every slope unit for every pass up to ``end``."""
-        groups: dict[tuple[int, str], list] = defaultdict(list)
-        for p in sorted((self.root / "sums" / f"ref{end.year - 1}").glob("*.npz")):
-            if p.name.endswith(".part.npz"):
-                continue
-            with np.load(p) as z:
-                if float(z["day"]) <= _days(end):
-                    groups[(int(z["orbit"]), p.stem.rsplit("_", 1)[-1])].append(
-                        (float(z["day"]), z["sums"], float(z["look"]), float(z["incidence"])))
         per: dict[str, list] = defaultdict(list)
-        tr = self.terrain
-        for (orbit, _pol), rows in groups.items():
-            rows.sort(key=lambda r: r[0])
-            days = np.array([r[0] for r in rows])
-            pe, pn = S.slip_sensitivity(tr["c_slope"], tr["c_aspect"], float(np.median([r[3] for r in rows])), rows[0][2])
-            r = T.solve_series(np.stack([r[1] for r in rows]), self.cfg.unit_cells)
-            y = T.remove_common_mode(r["slip"], r["se"], pe, pn, tr["c_elev"])
-            y[:, np.hypot(pe, pn) < self.cfg.min_sensitivity] = np.nan
-            per[f"R{orbit:03d}"].append((days, *T.shared_mode_scores(y, days, modes=self.cfg.shared_patterns, window=self.cfg.history_days)))
-        if not per:
-            return None
-        out = T.merge_looks(per)
-        watch = (tr["c_elev"] >= self.ctx.cfg.watch_min_elevation_m) & (tr["c_slope"] >= self.ctx.cfg.watch_min_slope_deg)
-        for k in ("z", "slip", "sd"):
-            out[k][:, ~watch] = np.nan
-        return out
+        changes: dict[str, list[str]] = {}
+        for folder in sorted((self.root / "curves" / f"ref{end.year - 1}").glob("R*")):
+            pos = self._positions(folder, end)
+            if pos is None:
+                continue
+            y, spent, widen, breaks = T.join_versions(pos["y"], pos["match"])
+            days, name = pos["day"], folder.name.split("_")[0]
+            if breaks:
+                changes[folder.name] = [f"{datetime.fromtimestamp(days[i] * 86400, UTC):%Y-%m-%d}" for i in breaks]
+            res, sd = T.shared_mode_scores(y, days, modes=self.cfg.shared_patterns, window=self.cfg.history_days,
+                                           min_n=self.cfg.min_images)
+            res[spent] = np.nan
+            per[name].append((days, res, sd * widen[:, None, None]))
+        return {**T.merge_looks(per), "changes": changes} if per else None
 
     def evaluate(self, end: datetime) -> SlopeResult:
         lk = self.series(end)
         if lk is None:
             return SlopeResult()
-        z, days, now = lk["z"], lk["day"], _days(end)
+        days, now = lk["day"], _days(end)
         year = days > now - 365.25
-        n = np.isfinite(z[year]).sum(axis=0)
+        n = np.isfinite(lk["z"][year]).sum(axis=0)
         units = n >= 10
         if not units.any():
-            return SlopeResult()
-        b = budget_threshold(int(units.sum()), float(n[units].mean()), self.cfg.false_alarms_per_year)
-        det = ConformalSR(z[0].size)
-        for s in z:
-            det.update(np.where(units, s, np.nan).ravel())
-        ev = det.evidence.reshape(units.shape)
+            return SlopeResult(version_changes=lk["changes"])
+        score = slope_scores(np.where(units, lk["z"], np.nan).reshape(len(days), -1), self.cfg.passes)
+        thr = network_thresholds(score, float(year.sum()), self.cfg.false_alarms_per_year)
         recent = days > now - 30
+        alarm = (score[recent] > thr[recent, None]).any(axis=0).reshape(units.shape)
+        top = np.maximum(score[recent].max(axis=0, initial=0.0), 0.0).reshape(units.shape)
+        b = float(thr[-1])
         with np.errstate(invalid="ignore", divide="ignore"):
             w = np.nan_to_num(1.0 / lk["sd"][recent]**2)
             den = w.sum(axis=0)
@@ -302,11 +349,11 @@ class SlopeMonitor:
         for r, c in zip(*np.nonzero(units), strict=True):
             x, y = self.grid.xy((r + 0.5) * CELL_PX - 0.5, (c + 0.5) * CELL_PX - 0.5)
             lon, lat = to_lonlat(float(x), float(y), self.grid.epsg)
-            last = days[np.flatnonzero(np.isfinite(z[:, r, c]))[-1]]
+            last = days[np.flatnonzero(np.isfinite(lk["z"][:, r, c]))[-1]]
             out.append(SlopeUnit(int(r), int(c), float(lon), float(lat), float(tr["c_elev"][r, c]),
-                                 float(tr["c_slope"][r, c]), float(ev[r, c]), b, float(slip[r, c]), float(se[r, c]),
-                                 datetime.fromtimestamp(last * 86400, UTC), float(n[r, c])))
-        return SlopeResult(out, b)
+                                 float(tr["c_slope"][r, c]), float(top[r, c]), b, float(slip[r, c]), float(se[r, c]),
+                                 datetime.fromtimestamp(last * 86400, UTC), float(n[r, c]), bool(alarm[r, c])))
+        return SlopeResult(out, b, version_changes=lk["changes"])
 
     # -- output ----------------------------------------------------------------------------
     def geojson(self, res: SlopeResult) -> dict:
@@ -320,12 +367,13 @@ class SlopeMonitor:
             num = lambda v, k=3: round(v, k) if np.isfinite(v) else None  # noqa: E731
             feats.append({"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [
                 [[round(float(a), 5), round(float(b), 5)] for a, b in zip(lon, lat, strict=True)]]},
-                "properties": {"level": num(u.level), "alarm": u.alarm, "evidence": num(u.evidence, 1),
+                "properties": {"level": num(u.level), "alarm": u.alarm, "score": num(u.score, 2),
                                "slip_m": num(u.slip_m), "slip_se_m": num(u.slip_se_m), "elevation_m": round(u.elevation_m),
                                "slope_deg": round(u.slope_deg), "last_look": u.last_look.isoformat(),
                                "looks_per_year": round(u.looks_per_year)}})
         return {"type": "FeatureCollection", "features": feats,
-                "properties": {"aoi": self.ctx.cfg.id, "threshold": round(res.threshold), "units": len(res.units),
+                "properties": {"aoi": self.ctx.cfg.id, "threshold": round(res.threshold, 2) if np.isfinite(res.threshold) else None,
+                               "units": len(res.units), "archive_changes": res.version_changes,
                                "false_alarms_per_year": self.cfg.false_alarms_per_year}}
 
     def save(self, res: SlopeResult) -> Path:

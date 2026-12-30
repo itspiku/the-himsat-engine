@@ -138,6 +138,19 @@ def level_breaks(y: np.ndarray, breaks: list[int], before: int = 5, after: int =
     return out, spent, widen
 
 
+def join_versions(y: np.ndarray, match: np.ndarray, min_match: float = 0.5) -> tuple[np.ndarray, np.ndarray, np.ndarray, list[int]]:
+    """Drop badly matched images, find archive changes and level the slopes across them.
+
+    ``match``: scene-median height of the correlation peak per image. Returns the levelled positions, the
+    images spent on levelling, the noise factors (see :func:`level_breaks`) and the breaks.
+    """
+    v = y.copy()
+    v[match < min_match * np.median(match[:max(12, len(match) // 2)])] = np.nan
+    breaks = [i for i in version_breaks(v) if np.isfinite(v[i]).any()]
+    out, spent, widen = level_breaks(v, breaks)
+    return out, spent, widen, breaks
+
+
 MIN_SLOPES_FOR_PATTERNS = 300  # in a smaller scene one moving slope is itself a "scene-wide" pattern
 
 
