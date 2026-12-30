@@ -61,3 +61,43 @@ def test_solve_series_matches_the_direct_solution():
     kept = np.stack([full[S.SUM_NAMES.index(k)] for k in T.KEEP])[None]
     np.testing.assert_allclose(T.solve_series(kept, 1)["slip"][0], direct["slip"])
     assert direct["slip"] == pytest.approx(1.5 * np.ones((2, 2)), abs=0.05)
+
+
+def _scene(seed=0, n=120, units=400, sd=0.4):
+    """Quiet slopes, seen every 12 days, that all jump by their own amount when the geocoding changes."""
+    from himsat.detect.slip_series import shared_mode_scores
+
+    rng = np.random.default_rng(seed)
+    days = np.arange(n) * 12.0
+    y = rng.normal(0, sd, (n, units, 1))
+    y[70:] += rng.normal(0, 3.0, (units, 1))
+    return shared_mode_scores, days, y
+
+
+def test_shared_modes_absorb_a_geocoding_jump():
+    f, days, y = _scene()
+    res, sd = f(y, days, modes=3)
+    raw, raw_sd = f(y, days, modes=0)
+    after = slice(75, 100)
+    assert np.nanmean(np.abs(raw[after] / raw_sd[after]) > 3) > 0.05
+    assert np.nanmean(np.abs(res[after] / sd[after]) > 3) < 0.02
+    assert 0.8 < np.nanstd(res[after] / sd[after]) < 1.25
+    assert np.isnan(res[70]).all()  # the first image of a new version is not scored
+
+
+def test_shared_modes_keep_the_motion_of_a_single_slope():
+    f, days, y = _scene(1)
+    moved = y.copy()
+    moved[100:, 7] += 2.0
+    a, b = f(y, days)[0], f(moved, days)[0]
+    gain = (b - a)[100:104, 7, 0]
+    assert np.all(gain > 1.7)
+    others = np.delete(np.arange(400), 7)
+    assert np.nanmax(np.abs((b - a)[100:104][:, others])) < 0.3
+
+
+def test_shared_modes_use_no_later_image():
+    f, days, y = _scene(2)
+    later = y.copy()
+    later[90:] += 5.0 * np.random.default_rng(3).normal(size=y[90:].shape)
+    np.testing.assert_allclose(f(y, days)[0][:90], f(later, days)[0][:90], equal_nan=True)

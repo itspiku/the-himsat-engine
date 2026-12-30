@@ -4,7 +4,8 @@ The steps after :mod:`himsat.detect.slip`, all strictly causal (a date is judged
 
 1. solve the pooled sums of every date for slip,
 2. remove the error shared by the whole scene (orbit, atmosphere), which varies smoothly with height,
-3. subtract each slope's own level and steady creep, predicted from its past, and scale by its past scatter,
+3. remove the patterns that many slopes share in time (:func:`shared_mode_scores`), then subtract each slope's
+   own level and steady creep, predicted from its past, and scale by its past scatter,
 4. merge the two polarisations of a pass.
 
 The scores feed :class:`himsat.risk.sequential.ConformalSR`.
@@ -94,6 +95,60 @@ def causal_residual(y: np.ndarray, days: np.ndarray, *, window: float = 730.0, g
         res[t] = np.where(good, y[t] - level, np.nan)
         sd[t] = np.where(good, scale, np.nan)
     return res, sd
+
+
+def shared_mode_scores(y: np.ndarray, days: np.ndarray, *, modes: int = 3, window: float = 730.0, min_n: int = 20,
+                       trend_prior: float = 0.5, prior_sd: float = 0.4,
+                       basis_from: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:
+    """Residual and scale of each position after removing what the whole scene does together.
+
+    Archives change how they place pixels on the terrain (terrain model, processor). Slopes then jump by
+    metres, each by its own amount but all at the same time. A failing slope moves alone. For each date the
+    leading temporal patterns of all slopes over the past ``window`` days (that date included, nothing later)
+    are projected out; residuals are corrected for the freedom this takes (leverage) and judged against the
+    slope's own earlier residuals. A date that is a pattern of its own (first image of a new version) gives
+    no score. ``basis_from``: series the patterns are taken from, for injections into many slopes at once.
+    """
+    shp, v = y.shape[1:], y.reshape(len(y), -1)
+    base = v if basis_from is None else basis_from.reshape(len(y), -1)
+    res, sd = np.full(v.shape, np.nan), np.full(v.shape, np.nan)
+
+    def fill(p: np.ndarray) -> np.ndarray:
+        return np.where(np.isfinite(p), p, np.nanmedian(p, axis=0))
+
+    for t in range(len(days)):
+        k = np.flatnonzero((days <= days[t]) & (days >= days[t] - window) & (np.arange(len(days)) <= t))
+        if len(k) <= min_n:
+            continue
+        ok = np.isfinite(v[t]) & np.isfinite(base[t]) & (np.isfinite(v[k]).mean(axis=0) >= 0.8)
+        ok &= np.isfinite(base[k]).any(axis=0)
+        if ok.sum() < 50:
+            continue
+        x = fill(v[np.ix_(k, ok)])
+        x -= x.mean(axis=0)
+        lever = np.full(len(k), 1.0 / len(k))
+        if modes:
+            b = fill(base[np.ix_(k, ok)])
+            b -= b.mean(axis=0)
+            q = np.clip(b / (nmad(b) + 0.2), -6, 6)  # no single slope may shape a pattern
+            u = np.linalg.eigh(q @ q.T)[1][:, -modes:]
+            x -= u @ (u.T @ x)
+            lever += (u**2).sum(axis=1)
+        if lever[-1] > 0.9:
+            continue
+        x /= np.sqrt(np.maximum(1.0 - lever, 0.1))[:, None]
+        past, tau = x[:-1], ((days[k[:-1]] - days[t]) / 365.25)[:, None]
+        n = len(past)
+        scale = np.sqrt((n * nmad(past)**2 + 5 * prior_sd**2) / (n + 5))
+        level, trend = np.median(past, axis=0), np.zeros(past.shape[1])
+        for _ in range(4):  # Huber-weighted ridge regression, all slopes at once
+            hw = np.minimum(1.0, 1.5 * scale / np.maximum(np.abs(past - level - trend * tau), 1e-9))
+            sw, sx, sxx = hw.sum(0), (hw * tau).sum(0), (hw * tau**2).sum(0) + (scale / trend_prior)**2
+            sy, sxy = (hw * past).sum(0), (hw * past * tau).sum(0)
+            det = np.maximum(sw * sxx - sx**2, 1e-9)
+            level, trend = (sxx * sy - sx * sxy) / det, (sw * sxy - sx * sy) / det
+        res[t, ok], sd[t, ok] = x[-1] - level, scale
+    return res.reshape(-1, *shp), sd.reshape(-1, *shp)
 
 
 def merge_looks(series: dict[str, list[tuple[np.ndarray, np.ndarray, np.ndarray]]]) -> dict[str, np.ndarray]:
