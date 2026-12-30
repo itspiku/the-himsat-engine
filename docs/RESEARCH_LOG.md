@@ -259,3 +259,28 @@ the nominal budget of 5 a year, as warned in the amendment. This is the result t
 the area in 0.52 years, at any budget. Highest level near the source 2.47, threshold 7.35. The best unit near
 the source ranked in the top 3 % of all slopes in the median pass, 1.2 % in the last one. That is a
 description after the fact, not a detection.
+
+### Finding 9: satellites of the same mission sit metres apart in the archive
+
+At Blatten, Sentinel-1C images jump 1.3 – 5.5 m (spread across slopes) against the 1A images of the same
+tracks, alternating pass by pass from April / May 2025, and match the 1A reference worse on three of four
+tracks. The 1A series does not change. At Lhende, 1D against 1A: 1.6 and 2.2 m (June 2026). Each satellite is
+now levelled to the main one. Mixed-satellite pairs in this archive must not be read as slope motion.
+
+### Held-out test 3, Blatten 2025: strict not evaluable; secondary (Amendment 2) not detected at the set budget
+
+39 passes in the last 90 days, 35 units within 1 km. Budget 5: no alarm; highest level near the source 4.99
+against a threshold of 5.56. Budget 20: an alarm 22.8 days ahead, but 25 % of random places have one too, so
+it is not evidence. Rasuwa repeated with the per-satellite version: same result as before.
+
+After the fact: units near the source showed 0.3 – 2.9 m of apparent motion in the last 60 days, while 17 m in
+three days were reported for the summit. Motion that fast leaves the search range (12 m) and destroys the
+match. The first three 1C images of each track were spent on levelling. The positive control failed; the
+method was not changed because of it.
+
+### What slip would have been visible at the Rasuwa source (`research/exp_at_source.py`)
+
+True slip injected at 7 positions within 1 km, same images, thresholds and levelling as the secondary test:
+0.4, 1 and 2 m are found in 0 of 7 cases whether they build up over 24, 48 or 90 days; 4 m in 5 of 7 (first
+alarm 2 days ahead), 8 m in 7 of 7 (2 – 14 days ahead). The missing alarm therefore says nothing about the
+published claims of up to 0.40 m: it only excludes metres of slip.
