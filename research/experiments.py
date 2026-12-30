@@ -14,21 +14,20 @@ from dataclasses import dataclass, replace
 import common as C
 import numpy as np
 
-from himsat.detect.profiles import shift_curves, unit_slip
+from himsat.detect.profiles import match_quality, shift_curves, unit_slip
 from himsat.detect.slip_series import (
-    level_breaks,
+    join_versions,
     merge_looks,
     remove_common_mode,
     shared_mode_scores,
-    version_breaks,
 )
 from himsat.risk.sequential import (
     ConformalSR,
     budget_threshold,
     network_thresholds,
-    own_spread,
     poisson_interval,
     short_average,
+    slope_scores,
 )
 
 warnings.simplefilter("ignore", RuntimeWarning)
@@ -72,11 +71,9 @@ class Scene:
             v[:, (np.hypot(tr.pe, tr.pn) < g.min_sens) | ~self.watch] = np.nan
             spent, widen = np.zeros(len(v), bool), np.ones(len(v))
             if g.level:
-                m = np.array([np.nanmedian((p.max(-1) / np.maximum(n, 1))[self.watch & (n > 0)]) for p, n in zip(tr.sums, tr.n, strict=True)])
-                v[m < g.min_match * np.median(m[: max(12, len(m) // 2)])] = np.nan
-                br = [i for i in version_breaks(v) if np.isfinite(v[i]).any()]
+                m = np.array([match_quality(p, n, self.watch) for p, n in zip(tr.sums, tr.n, strict=True)])
+                w, spent, widen, br = join_versions(v, m, g.min_match)
                 self.breaks[tr.name] = [C.date(tr.day[i]) for i in br]
-                w, spent, widen = level_breaks(v, br)
                 cm, v = cm + (v - np.where(np.isfinite(w), w, v)), w
             self.tracks.append((tr, cm, v, spent, widen))
         self.looks = self.score([t[2] for t in self.tracks])
@@ -106,8 +103,7 @@ class Scene:
         return self.score(vs, only)["z"].reshape(len(self.day), -1)
 
     def level(self, z: np.ndarray) -> np.ndarray:
-        s = short_average(z, self.g.passes)
-        return np.where(np.isfinite(s), s / own_spread(s), -np.inf) if self.g.spread else s
+        return slope_scores(z, self.g.passes) if self.g.spread else short_average(z, self.g.passes)
 
     def period(self, start: str, end: str) -> dict:
         i0, i1 = np.searchsorted(self.day, [C.day(start), C.day(end)])
