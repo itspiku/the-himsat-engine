@@ -156,3 +156,23 @@ def test_monitoring_cycle_end_to_end(synthetic):
         assert alerts and alerts[0].level in ("medium", "high")
         assert "टेस्टगाउँ" in alerts[0].body_ne and "Testgaun" in alerts[0].body_en
         assert alerts[0].status == "pending_review"  # hindcast: never dispatched
+
+
+def test_velocity_never_pairs_two_satellites():
+    from datetime import UTC, datetime, timedelta
+
+    from himsat.ingest.stac import Acquisition
+    from himsat.pipeline.s1 import find_references, same_satellite
+
+    def acq(day, sat, orbit=85):
+        t = datetime(2026, 1, 1, tzinfo=UTC) + timedelta(days=day)
+        return Acquisition("S1", f"{sat}_{day}_{orbit}", t, sat, orbit, "ascending", [])
+
+    past = [acq(d, "S1A") for d in (0, 12, 24, 36)] + [acq(d, "S1D") for d in (18, 30, 42)] + [acq(40, "S1A", 19)]
+    refs = find_references(acq(48, "S1A"), past, max_days=48)
+    assert [r.key for r in refs] == ["S1D_42_85", "S1A_36_85", "S1A_24_85", "S1A_12_85"]
+    assert sum(same_satellite(r, acq(48, "S1A")) for r in refs) == 3
+    # one satellite only: the same references as ever, none twice
+    assert [r.key for r in find_references(acq(48, "S1A"), past[:4], 48)] == ["S1A_36_85", "S1A_24_85", "S1A_12_85"]
+    # a new satellite has nothing to measure speed against yet, but change detection still works
+    assert [r.key for r in find_references(acq(48, "S1C"), past, 48)] == ["S1D_42_85"]

@@ -59,10 +59,24 @@ def find_references(acq: Acquisition, history: list[Acquisition], max_days: int,
 
     Pairing each image with several predecessors (≈12, 24, 36 days) gives longer baselines:
     velocity noise scales with 1/Δt, so slow creep becomes measurable.
+
+    The references are the newest image of any satellite (for backscatter change) and the ``max_refs``
+    newest ones of the *same* satellite (for velocity, see :func:`same_satellite`).
     """
     cands = [a for a in history if a.relative_orbit == acq.relative_orbit and a.datetime < acq.datetime
              and timedelta(days=5) <= (acq.datetime - a.datetime) <= timedelta(days=max_days)]
-    return sorted(cands, key=lambda a: a.datetime, reverse=True)[:max_refs]
+    cands.sort(key=lambda a: a.datetime, reverse=True)
+    same = [a for a in cands if same_satellite(a, acq)][:max_refs]
+    return cands[:1] + [a for a in same if a is not cands[0]]
+
+
+def same_satellite(a: Acquisition, b: Acquisition) -> bool:
+    """Images of Sentinel-1A, 1C and 1D sit up to metres apart on steep slopes in the open archive.
+
+    The offset differs from slope to slope, so the stable-ground correction cannot remove it and every mixed
+    pair shows the same false motion (docs/RESEARCH_LOG.md, finding 11). Velocity never mixes satellites.
+    """
+    return a.platform == b.platform
 
 
 def process_s1(session: Session, ctx: AOIContext, acq: Acquisition, refs: list[Acquisition],
@@ -104,14 +118,15 @@ def process_s1(session: Session, ctx: AOIContext, acq: Acquisition, refs: list[A
             continue
         # --- velocity: every reference on this orbit ---------------------------------------
         pre = None
+        shortest = next((k for k, rf in enumerate(refs) if same_satellite(rf, acq)), None)
         for k, (rf, p_img) in enumerate(zip(refs, ref_imgs, strict=True)):
             if p_img is None:
                 continue
             if k == 0:
                 pre = p_img
-            if st.watch.any():
+            if st.watch.any() and same_satellite(rf, acq):
                 _velocity_pair(session, ctx, tile, st, p_img, sec, rf, acq, named_places, touched, stats,
-                               updated_cells, fast_hotspots=(k == 0))
+                               updated_cells, fast_hotspots=(k == shortest))
         if pre is None:
             continue
         # --- backscatter change (shortest pair only) -----------------------------------------------------------
