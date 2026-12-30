@@ -121,3 +121,15 @@ def test_version_breaks_are_dated_and_single_slopes_are_not_breaks():
     quiet = np.random.default_rng(7).normal(0, 0.4, (100, 400, 1))
     quiet[60:, :5] += 8.0
     assert version_breaks(quiet) == []
+
+
+def test_levelling_removes_the_jump_and_keeps_later_motion():
+    from himsat.detect.slip_series import level_breaks, version_breaks
+
+    _, _, y = _scene(8)
+    y[80:, 3] += 2.0
+    out, spent, widen = level_breaks(y, version_breaks(y))
+    assert np.std(np.median(out[75:], axis=0) - np.median(out[:70], axis=0)) < 0.45  # was 3 m
+    assert np.median(out[80:, 3]) - np.median(out[73:80, 3]) > 1.5
+    assert spent.sum() == 3 and spent[70]
+    assert widen[69] == 1 and 1.2 < widen[80] < 1.6

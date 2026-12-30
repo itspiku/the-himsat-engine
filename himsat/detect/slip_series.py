@@ -119,6 +119,25 @@ def version_breaks(y: np.ndarray, before: int = 5, after: int = 3, least: float 
     return out
 
 
+def level_breaks(y: np.ndarray, breaks: list[int], before: int = 5, after: int = 3) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Join the archive versions of a track: move everything after each break back to the level before it.
+
+    Each slope's jump is the median of the first ``after`` images minus that of the last ``before``. Those
+    first images are spent on the correction and must not be scored (second result, one flag per image).
+    The correction carries its own error into every later score: the third result is the factor by which the
+    noise of each image grows until the slope has a longer past in the new version.
+    Slip during the first ``after`` images is lost; slip after them is kept.
+    """
+    out, spent, widen = y.copy(), np.zeros(len(y), bool), np.ones(len(y))
+    for i in breaks:
+        with np.errstate(invalid="ignore"):
+            jump = np.nanmedian(out[i:i + after], axis=0) - np.nanmedian(out[max(0, i - before):i], axis=0)
+        out[i:] -= jump
+        spent[i:i + after] = True
+        widen[i + after:] = np.sqrt(1 + 1.57 * (1 / after + 1 / before))  # 1.57: a median is noisier than a mean
+    return out, spent, widen
+
+
 MIN_SLOPES_FOR_PATTERNS = 300  # in a smaller scene one moving slope is itself a "scene-wide" pattern
 
 
