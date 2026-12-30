@@ -256,9 +256,9 @@ the nominal budget of 5 a year, as warned in the amendment. This is the result t
 ### Held-out test 2, Chamoli 2021 (strict): evaluable on tracks 56 and 129, no detection
 
 15 passes in the last 90 days, 34 slope units within 1 km. No alarm near the source, and none anywhere in
-the area in 0.52 years, at any budget. Highest level near the source 2.47, threshold 7.35. The best unit near
-the source ranked in the top 3 % of all slopes in the median pass, 1.2 % in the last one. That is a
-description after the fact, not a detection.
+the area in 0.52 years, at any budget. Highest level near the source 2.47, threshold 7.35. (An earlier
+version of this note said that the best unit near the source ranked in the top 3 % of slopes. That is what the
+best of 34 units reaches by chance, so it meant nothing. See finding 10 for the fair comparison.)
 
 ### Finding 9: satellites of the same mission sit metres apart in the archive
 
@@ -284,3 +284,25 @@ True slip injected at 7 positions within 1 km, same images, thresholds and level
 0.4, 1 and 2 m are found in 0 of 7 cases whether they build up over 24, 48 or 90 days; 4 m in 5 of 7 (first
 alarm 2 days ahead), 8 m in 7 of 7 (2 – 14 days ahead). The missing alarm therefore says nothing about the
 published claims of up to 0.40 m: it only excludes metres of slip.
+
+### Held-out test 4, Piz Scerscen 2024 (strict): evaluable on all four tracks, not detected at the set budget
+
+The cleanest test: no archive change on any track, 29 passes in the last 90 days, 31 units within 1 km. Budget
+5: no alarm; highest level near the summit 4.58 against 5.42. One alarm pass elsewhere in 0.29 years (1.5
+expected). Budget 20: an alarm 2.5 days ahead, but 42 % of random places have one too.
+
+### Finding 10: no source stood out from random places (`research/source_rank.py`, not in the protocol)
+
+The largest score within 1 km of the source over the last 90 days, against places with a similar number of
+units. Share of places that scored higher; 50 % is average:
+
+| Event | Highest score in 90 days | Median pass | Last pass |
+|---|---|---|---|
+| Rasuwa 2026 | 73 % | 87 % | 74 % |
+| Chamoli 2021 | 69 % | 35 % | 16 % |
+| Blatten 2025 | 12 % | 41 % | 15 % |
+| Piz Scerscen 2024 | 26 % | 25 % | 14 % |
+
+None is significant, alone or together (Fisher, first column: p = 0.41). The last-pass column is below 26 %
+for three of four, but it was looked at after the fact and is one of several columns, so it is at most a
+hypothesis for the prospective test.

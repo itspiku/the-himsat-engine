@@ -1,0 +1,34 @@
+{
+ "rasuwa": {
+  "units_near": 23,
+  "places": 3349,
+  "passes": 10,
+  "median_share_of_places_higher": 0.867,
+  "last_pass": 0.736,
+  "highest_in_90_d_share_of_places_higher": 0.734
+ },
+ "chamoli": {
+  "units_near": 34,
+  "places": 2993,
+  "passes": 15,
+  "median_share_of_places_higher": 0.354,
+  "last_pass": 0.158,
+  "highest_in_90_d_share_of_places_higher": 0.692
+ },
+ "blatten": {
+  "units_near": 35,
+  "places": 1093,
+  "passes": 28,
+  "median_share_of_places_higher": 0.408,
+  "last_pass": 0.15,
+  "highest_in_90_d_share_of_places_higher": 0.124
+ },
+ "scerscen": {
+  "units_near": 31,
+  "places": 739,
+  "passes": 29,
+  "median_share_of_places_higher": 0.245,
+  "last_pass": 0.138,
+  "highest_in_90_d_share_of_places_higher": 0.257
+ }
+}
