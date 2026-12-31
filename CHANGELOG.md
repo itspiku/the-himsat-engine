@@ -51,6 +51,12 @@ that produced them.
   a warning. Every other pre-event alert counts as a potential false alarm.
 
 ### Fixed
+- Map: a stopped system looked like a quiet day. The page now shows when monitoring last worked, warns when that is too long
+  ago, and loads new alerts every five minutes. Late answers can no longer put one view's data into another.
+- Map: "Low" is no longer green, and a note says that it does not mean safe. False alarms in the replay are not shown as
+  lead time any more, and the replay shows no site before it was found.
+- Map: arrival times and names in Nepali, one dot per site, the result of sending an alert, a slider that works with the
+  keyboard, all dates in Nepal time, and labels for every form field.
 - Sending: an SMS gateway timeout, or any later error in the same scene, erased the alert and the record of messages
   already sent. Alerts are now saved first and sent afterwards, each delivery is committed at once, and `himsat watch`
   repeats failed deliveries every five minutes while the alert is in force.
