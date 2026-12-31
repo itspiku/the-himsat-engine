@@ -20,11 +20,16 @@ docker compose exec ollama ollama pull qwen2.5:7b-instruct
 docker compose exec api himsat admin check       # STAC, LLM, channels, segmenter
 ```
 
-Without an LLM, alerts use the deterministic Nepali/English templates. They are complete and
-validated, so the warning system works either way.
+Without an LLM, alerts use the fixed Nepali/English templates, so the warning system works either way. A native
+speaker has not yet checked the Nepali text: have that done before the first real alert.
 
-Without Docker: install into `/opt/himsat` (`pip install ".[postgres]"`) and use the systemd units
-in `deploy/systemd/`.
+`config/` is copied into the image. Rebuild the image after changing `aois.yaml` or `risk.yaml`, and copy a roster in with
+`docker compose cp config/subscribers.yaml api:/app/config/`.
+
+Without Docker: clone into `/opt/himsat`, run `pip install -e ".[postgres]"` (the `-e` matters: the program finds
+`config/`, `data/` and the map in this folder) and `cd web && npm ci && npm run build`, and use the units in
+`deploy/systemd/`. In `.env`, set `HIMSAT_DATABASE_URL=postgresql+psycopg://…` (otherwise a SQLite file is used) and
+`HIMSAT_LLM_BASE_URL`.
 
 Put a TLS-terminating reverse proxy (nginx, Caddy, Traefik) in front of port 8000; see
 `deploy/nginx.conf` for an example with admin rate limiting. Rate-limit
@@ -35,26 +40,36 @@ gzip-compressed and the map loads only its own JavaScript bundle (≈300 kB gzip
 
 | Process | What it does | Cadence |
 |---|---|---|
-| `worker` (`himsat watch …`) | searches new Sentinel-1/-2 acquisitions per AOI, processes them in time order, reassesses touched sites, issues alerts | every `HIMSAT_SCHEDULE_INTERVAL_MINUTES` (default 180) |
+| `worker` (`himsat watch …`) | searches new Sentinel-1/-2 acquisitions per AOI, processes them in time order, reassesses touched sites, issues alerts | every `HIMSAT_SCHEDULE_INTERVAL_MINUTES` (180 in `.env.example`); failed deliveries are repeated every 5 minutes |
 | `api` | public map, GeoJSON/CAP feeds, admin review | always |
 
-Sentinel-1 revisits each orbit every 12 days (S1A/S1C/S1D share orbits, so the effective revisit is about 6 days), and the Rasuwa AOI is covered by three relative orbits. Sentinel-2 revisits every 2–5 days, but
+Over Rasuwa in 2026, Sentinel-1 returned to each orbit about every 12 days. Three orbits cover the area, so some radar
+image arrives about every 4–5 days. Sentinel-2 revisits every 2–5 days, but
 it is often cloudy in the monsoon. Planetary Computer usually publishes scenes a few hours to a day after
 acquisition. A 3-hour cycle therefore catches each new pass soon after publication.
 
 ## 3. Alert handling
 
-* **HIGH** (with sufficient confidence) alerts go out automatically (`HIMSAT_AUTO_DISPATCH_LEVELS=high`).
+* **HIGH** alerts with sufficient confidence go out **without human review** by default
+  (`HIMSAT_AUTO_DISPATCH_LEVELS=high`). The hindcast shows that some are false. We recommend `[]`, so that every alert is
+  reviewed, until you know your false-alarm rate.
+* Some HIGH alerts wait for review in any case: when the evidence is older than 72 h (a new deployment, a worker that was
+  down), when a warning for that site was cancelled in the last 7 days, and when an alert is only renewed.
 * **MEDIUM**, low-confidence HIGH ("needs confirmation") and all-clear messages wait in the
   **review queue**: map → *Admin*, or `himsat alerts list --status pending_review`.
 * The duty officer reads the Nepali and English text, checks the site on the map (outline,
   flow path, evidence chart) and approves or cancels. Approval is logged with the officer's
   name (`approved_by`).
 * Every alert records the generator (`template` or `llm:<model>`) and the validator report.
-* Cooldown: no repeat alert for the same site within 24 h (HIGH) or 72 h (MEDIUM) unless risk
-  rises by ≥ 0.10. Escalation (MEDIUM→HIGH) is immediate.
-* Failed deliveries: `himsat alerts retry`. Delivery status per subscriber:
-  `GET /api/admin/alerts/{id}/deliveries`.
+* Repeats: while an alert is in force (72 h for HIGH, 7 days for MEDIUM), a second one at the same level is made only
+  after 24 h (HIGH) or 72 h (MEDIUM) **and** if the score has risen by at least 0.10. When it runs out and the site is
+  still dangerous, a renewal waits for review. MEDIUM→HIGH is immediate.
+* All-clear: drafted when people were warned and new measurements show that the danger is over. It always waits for
+  review. Missing measurements never lead to an all-clear.
+* Cancelling an alert does not send a message to people who already received it. Tell them yourself.
+* Failed deliveries are repeated automatically while the alert is in force (at most 8 times), or at once with
+  `himsat alerts retry`. `dispatched` does not prove that anyone was reached: a channel that is not set up is skipped.
+  Check `GET /api/admin/alerts/{id}/deliveries`.
 
 ### Recommended subscriber set (Rasuwa example)
 
@@ -72,14 +87,15 @@ downstream asset** lies inside their area.
 
 ## 4. Monitoring the system itself
 
-* `GET /api/health`: DB reachable plus the last pipeline run. `status` is `degraded` (HTTP 200)
-  when no monitoring run has finished within 2 × the schedule interval: point your uptime checker at
-  this field.
+* `GET /api/health`: `status` is `degraded` (HTTP 200) when any area monitored in the last 30 days has had no successful
+  run within 2 × the schedule interval; `monitoring.areas` names it. Point your uptime checker at this field. Runs in
+  which nothing could be processed do not count. Single failed scenes are listed in `GET /api/admin/runs`.
 * `GET /metrics` (Prometheus): `himsat_sites{level}`, `himsat_alerts{status}`,
   `himsat_last_run_finished_timestamp{aoi}`, HTTP latency.
   **Alert if the last finished run is older than 2 × the schedule interval.**
-* Scenes that fail to process are marked `failed` in `scenes` and retried on the next cycle (`stats.error`
-  holds the reason). One bad scene never stops a cycle.
+* Scenes that fail are marked `failed` in `scenes` (`stats.error` holds the reason) and tried again in later cycles, as
+  are scenes that were published late, up to 45 days back and at most 5 times. For older ones run
+  `himsat run <aoi> --start <date>`. One bad scene never stops a cycle.
 
 ## 5. Validating and tuning
 
@@ -94,7 +110,7 @@ downstream asset** lies inside their area.
 * Velocity baselines need history. A new deployment compares speeds with the recent past (30–150
   days earlier) until it has a year of data. After that it uses the same season last year, which is
   far more reliable in the melt season. To start a new AOI with that baseline, process the previous
-  season first: `python scripts/extend_hindcast_baseline.py` for hindcasts, or for live monitoring
+  season first: `python scripts/extend_hindcast_baseline.py` before a hindcast, or for live monitoring
   `himsat run <aoi> --backfill --start <one year ago>`. Backfilled alerts are timed as when the data
   arrived and are never sent. Then run `himsat reassess <aoi>` so every assessment uses the full
   history. The live reassess refuses to run once any alert has been dispatched.
@@ -115,11 +131,11 @@ downstream asset** lies inside their area.
 
 ## 7. InSAR (recommended for slow slope deformation)
 
-Offset tracking sees motion of roughly ≥ 3–5 cm/day. Slower creep (millimetres to centimetres per
+Offset tracking raises alarms for motion of at least 5 cm/day. Slower creep (millimetres to centimetres per
 month) needs interferometry:
 
 ```bash
-pip install "himsat[insar]"                       # or build the image with EXTRAS="postgres,insar"
+pip install -e ".[insar]"                         # or build the image with EXTRAS="postgres,insar"
 export HIMSAT_INSAR_ENABLED=true HIMSAT_EARTHDATA_USERNAME=... HIMSAT_EARTHDATA_PASSWORD=...
 himsat insar pairs rasuwa-lhende --start 2026-08-01    # preview SLC pairs (no login needed)
 himsat insar run rasuwa-lhende --start 2026-06-01      # submit jobs, ingest finished products
@@ -135,7 +151,7 @@ monitor the AOIs that matter most.
 ## 8. Slope layer (experimental)
 
 `HIMSAT_SLOPES_ENABLED=true` adds slope motion and surface change to the map. Run
-`himsat slopes update <aoi>` once first: it downloads about two years of radar images per area, which takes
+`himsat slopes update <aoi>` once first: it downloads about four years of radar images per area, which takes
 hours. The layer never sends alerts. Treat a marked slope as a reason to look at other data, and never treat an
 unmarked slope as safe ([tests](MODEL_CARD.md#experimental-slope-layer)). When the archive changes, for example
 with a new satellite, the command lists the dates it levelled.
@@ -146,11 +162,15 @@ the layer later.
 
 * Speeds are only measured between images with the same satellite and slices. After a change of either, an orbit
   has no speed for the first 12 days and fewer pairs for 36 days.
-
-* Sentinel-1 amplitude offset tracking resolves about 2–5 cm/day over ~1 km² after stacking.
+* Even images of one satellite with the same slices can sit metres apart on steep slopes: the archive placed the
+  Sentinel-1D images of July 2026 in two different positions, back and forth. This can cause false speed alarms
+  ([log](RESEARCH_LOG.md)).
+* Sentinel-1 amplitude offset tracking raises alarms for at least 5 cm/day over ~1 km² after stacking.
   Slower creep (mm/month) needs the optional InSAR step (section 7). InSAR loses coherence on
   fast-changing snow and ice surfaces, so it complements offset tracking rather than replacing it.
 * Optical change detection needs clear sky. During the monsoon, radar carries the monitoring.
 * Lake outlines below ~0.005 km² are not tracked.
+* The Hindcast tab is empty in Docker until you copy reports into `/data/hindcasts`.
+* The trained Prithvi file is not in the repository. Train it with `himsat ml train`; otherwise the rules are used.
 * Downstream arrival times use a constant wave speed per hazard type, so they are indicative
   only. They are not a hydrodynamic model.

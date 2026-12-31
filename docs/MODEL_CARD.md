@@ -72,9 +72,10 @@ ice mapping is needed, and evaluate per region. Four lakes is a small sample: ex
 - The debris-ice class inherits the quality of the OSM outlines, which are often traced from older
   imagery. Glacier retreat makes old outlines too large.
 - Frozen or snow-covered lakes (winter) are not reliably detected by either the rules or the
-  model. HimSat uses radar for lake area during those months.
+  model. Radar lake areas are also unreliable on frozen or windy lakes and are then ignored, so there may be no lake area
+  in winter.
 - If the checkpoint is missing or fails to load, HimSat falls back to the spectral rules and logs
-  an error. Monitoring never stops.
+  an error. Monitoring continues with the rules.
 
 ## Experimental: slope layer
 
@@ -97,6 +98,9 @@ the tests below ([log](RESEARCH_LOG.md)).
 | Piz Scerscen 2024 | missed | missed |
 | Brienz 2023 | missed | missed |
 | Blatten 2025 | missed | alarm 7 days ahead, **not a valid test**: the idea came from these images |
+
+Rasuwa and Blatten could not be tested for motion under the original rule, because the archive changed shortly before
+the failure. Their entries come from amendments that were written before the source was looked at.
 
 Simulated slip at Lhende in 2023: 4 m is found in 56 % of cases, 2 m in 21 %, 1 m in 1 %.
 

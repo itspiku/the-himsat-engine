@@ -3,10 +3,11 @@
 **Goal:** turn HimSat from a system that *detects* hazards into one that could have *predicted* the
 26 August 2026 Lhende Khola rock-ice avalanche and debris flood, and prove it honestly.
 
-**One-line pitch:** *"The mountain was moving for weeks. Here is how we would have seen it, and
-how many days of warning Rasuwa could have had."*
+> **Archived plan, written 9 November 2026. Not a result.** HimSat gave no warning before the event. InSAR has still not
+> been run on real data, no forecast module exists, and whether the slope showed a measurable precursor is disputed.
+> Current results: [RESEARCH_LOG.md](RESEARCH_LOG.md).
 
-Status: planning · Created 2026-11-09 · Hackathon: NASA Space Apps, 14–15 November 2026
+Created 2026-11-09 · Hackathon: NASA Space Apps, 14–15 November 2026
 
 ---
 
@@ -131,7 +132,7 @@ with error bars.
 |---|---|
 | 6.1 | Frame the project for "Be an Earth System Trend Detective": *"Was this slope's speed-up a real, significant change, and when did it start?"* |
 | 6.2 | Public demo link (hosted API and map) that judges can open without installing anything |
-| 6.3 | Story: the disaster → the false "warning" that was only summer → the real signal found with InSAR → the forecast replay → what Rasuwa would have received |
+| 6.3 | Story: the disaster → the false "warning" that was only summer → whatever InSAR shows, including nothing → the forecast replay → what Rasuwa would have received |
 | 6.4 | Demo video, slides and project page. **Reserve the last 6–8 hours for these** |
 | 6.5 | Disclose clearly what existed before the event and what was built during it (per 0.1) |
 | 6.6 | Tag a release (`v1.2.0`) with the changelog |

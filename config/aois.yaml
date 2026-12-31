@@ -5,7 +5,8 @@
 # exposure_bbox  a larger box used for downstream flow routing and asset exposure. It must reach far
 #                enough downstream to cover the settlements and hydropower plants that need warnings.
 #
-# Adding an AOI takes only a new entry here, then `himsat aoi init <id>`.
+# To add an AOI, make a new entry here, run `himsat aoi init <id>`, and add the id to the `himsat watch` command
+# (docker-compose.yml or the systemd unit). In Docker, rebuild the image first.
 
 aois:
   - id: rasuwa-trishuli
