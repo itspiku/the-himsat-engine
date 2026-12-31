@@ -22,6 +22,7 @@ from himsat.db.models import Alert, ChangeEvent, Observation, RiskAssessment, Sc
 from himsat.db.session import session_scope
 from himsat.geo.geometry import from_geojson
 from himsat.pipeline.monitor import CycleOptions, run_cycle
+from himsat.risk.model import load_risk_config
 
 log = logging.getLogger(__name__)
 NPT = timedelta(hours=5, minutes=45)
@@ -214,6 +215,7 @@ def build_report(aoi_id: str, db_url: str, start: datetime, end: datetime, event
     return {
         "aoi": cfg.model_dump(mode="json"), "period": [start, end], "event_time": event_time,
         "event_lonlat": event_lonlat, "generated_at": datetime.now(UTC), "scenes": scene_stats,
+        "model_version": str(load_risk_config().get("model_version", "")),
         "sites": site_rows, "focus_sites": [r["code"] for r in focus], "alerts": alert_rows, "change_events": ev_rows,
         "summary": summarize(site_rows, alert_rows, ev_rows, event_time, {r["code"] for r in focus}, passes=passes),
     }
@@ -311,6 +313,8 @@ def render_markdown(r: dict) -> str:
     sc = r["scenes"]
     L.append(f"Acquisitions processed: {sc['S1']} Sentinel-1, {sc['S2']} Sentinel-2 "
              f"({sc['skipped']} skipped as cloudy/no coverage, {sc['failed']} failed)\n")
+    if r.get("model_version"):
+        L[-1] = L[-1].rstrip("\n") + f"  \nRisk model: `{r['model_version']}`\n"
     pre_alerts = [a for a in r["alerts"] if a["pre_event"]]
     post_alerts = [a for a in r["alerts"] if a["pre_event"] is False]
     sm = r.get("summary") or {}

@@ -45,6 +45,7 @@ def test_template_is_valid_and_complete(facts):
     assert "उच्च जोखिम" in t["title_ne"] and t["title_en"].startswith("HIGH RISK")
     assert len(t["sms_en"]) <= SMS_MAX["en"] and len(t["sms_ne"]) <= SMS_MAX["ne"]
     assert P.ACTION["high"]["ne"] in t["body_ne"]
+    assert P.UNCONFIRMED["ne"] in t["body_ne"] and P.UNCONFIRMED["en"] in t["body_en"]  # also in a HIGH alert
 
 
 def test_validator_rejects_hallucinated_numbers_and_missing_nepali(facts):

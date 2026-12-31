@@ -35,7 +35,7 @@ STRICT RULES
 3. Mention: the hazard and the site; what the satellites observed (the reasons); which places are at risk and how soon it could reach the first of them; what people must do (use the given action text faithfully); the emergency number.
 4. Nepali (title_ne, body_ne, sms_ne): plain, clear, respectful Nepali in Devanagari script with Devanagari digits. Short sentences. No English words except place names or "GLOF".
 5. English (title_en, body_en, sms_en): plain, calm, direct.
-6. Do not add reassurance or speculation. If FACTS says needs_confirmation is true, say the signal is not yet confirmed on the ground.
+6. Do not add reassurance or speculation. Say that the satellite signal is not yet confirmed on the ground.
 7. sms_en at most 300 characters; sms_ne at most 260 characters. Titles at most 90 characters.
 8. Include the URL from FACTS at the end of body_en and body_ne.
 
@@ -156,7 +156,9 @@ def compose(f: AlertFacts, llm: LLMClient | None, retries: int = 1,
     for i in range(retries + 1):
         try:
             draft = llm.chat_json(SYSTEM_PROMPT, user, schema=SCHEMA)
-        except LLMError as e:
+        except Exception as e:  # the template is always ready: no LLM problem may stop an alert
+            if not isinstance(e, LLMError):
+                log.exception("unexpected LLM failure")
             log.warning("LLM unavailable (%s); using template", e)
             attempts.append({"attempt": i + 1, "error": str(e)})
             break

@@ -73,8 +73,7 @@ def render(f: AlertFacts) -> dict[str, str]:
         if places:
             lines.append(P.AT_RISK[lang].format(list=places))
         lines.append(todo + P.ACTION[f.level][lang])
-        if f.needs_confirmation:
-            lines.append(P.UNCONFIRMED[lang])
+        lines.append(P.UNCONFIRMED[lang])  # true for every alert: HimSat has no eyes on the ground
         lines.append(P.FOOTER[lang].format(hotline=P.ne_digits(f.hotline) if lang == "ne" else f.hotline))
         lines.append(detail + f.url)
         body = "\n".join(lines)
