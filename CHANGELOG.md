@@ -33,6 +33,9 @@ that produced them.
 - nginx and systemd deployment examples, plus a contributing guide and security policy.
 
 ### Changed
+- Risk model `2026.12-9`: pairs that share one radar image count as one measurement of a speed-up, and a scar seen from
+  several orbits counts once. Images whose slices lie more than 0.5 km apart (before: 5 km) are never paired for speed.
+- Every alert says that the signal is not yet confirmed on the ground, also HIGH ones.
 - Risk model `2026.12-8`: speeds are only measured between images with the same satellite and the same
   cutting of the orbit into slices. In the open archive, other pairs sit metres apart on steep slopes, which looked
   like motion.
@@ -48,6 +51,26 @@ that produced them.
   a warning. Every other pre-event alert counts as a potential false alarm.
 
 ### Fixed
+- Sending: an SMS gateway timeout, or any later error in the same scene, erased the alert and the record of messages
+  already sent. Alerts are now saved first and sent afterwards, each delivery is committed at once, and `himsat watch`
+  repeats failed deliveries every five minutes while the alert is in force.
+- An old HIGH alert, even one that was never sent, silenced later HIGH alerts of the same site for ever. A danger that
+  returns now gives a new alert, and one that persists after the alert has run out is renewed for review.
+- People who had been warned did not always get an all-clear. After a cancelled alert, the next one waits for review.
+- Evidence older than the alert's lifetime (a new deployment, a worker that was down) is held for review instead of being
+  sent as a current warning.
+- Missing measurements lowered a site's level and could draft an all-clear. Now neither happens without recent data.
+- Scenes that failed, or were published after a newer one was processed, were never processed. Live monitoring now
+  returns to them for 45 days.
+- A pond next to a lake could overwrite the lake's area and outline. A landslide-dammed lake was missed when the optical
+  image came before the radar confirmation.
+- Sites found while OpenStreetMap was unreachable kept an empty list of places at risk.
+- `/api/health` counted runs in which every scene failed, and one healthy area hid a dead one.
+- An empty LLM reply lost the alert instead of falling back to the template.
+- Alerts could overstate the time people have. "A flood could reach ... in as little as 36 minutes" named the first town,
+  power plant or border crossing, and left out lodges that the same flood would reach within a minute. The
+  soonest place is now always named.
+- Copying `.env.example` to `.env` stopped every command, because comma-separated lists were read as JSON.
 - Hindcast reports credited every detection after an event to radar. The 26 h given for the Rasuwa event was an optical
   image; radar followed at 58 h. Reports now name the sensor and say how often such changes appeared without an event.
 - A cut-off download no longer loses its scene. GDAL kept the incomplete part and gave it back on every retry of the
