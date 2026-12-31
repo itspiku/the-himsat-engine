@@ -444,8 +444,46 @@ What we do about it:
 - Larger error bars do not help. They are already larger than the observed spread of every pair of this summer; the error is
   systematic, not random.
 
-The cause inside the archive's processing is unknown to us. The slope layer removes patterns shared by a whole scene, so it is
+The cause was unknown to us when this was written; see finding 15. The slope layer removes patterns shared by a whole scene, so it is
 less exposed, but it has not been tested against this.
+
+### Finding 15: the cause of the two positions (`research/geolocation.py`, `research/geolocation_check.py`)
+
+**The rule is not ours.** A comment of 24 December 2026 on [issue 519](https://github.com/microsoft/PlanetaryComputer/issues/519) of the
+archive (user Parth15-git) proposes it for whole orbits and for changes of slices. We found that it also explains why images of *one* satellite
+and *one* slice cut switch between positions, which neither that issue nor [issue 492](https://github.com/microsoft/PlanetaryComputer/issues/492) describes.
+
+ESA stores one table per second that turns slant range into ground range, and prescribes linear interpolation between them. Each
+table uses a terrain height averaged from a coarse model. If the satellite passes some 10 m further to the side, one or two
+tables can jump. The archive's images behave as if one cubic in time replaced all tables of a slice, so the jump is not undone:
+
+    error = ground range (tables, linear in time) - ground range (cubic through all tables)
+
+It needs only ESA's annotation and never looks at an image. For Sentinel-1D at Rasuwa, median over the area:
+
+| Orbit 121 | 2 → 14 July | 14 → 26 July | 26 July → 7 Aug | 2 → 26 July |
+|---|---|---|---|---|
+| Change of the error, from annotation alone | −4.0 m | +4.3 m | −5.3 m | +0.3 m |
+| "Motion" of glacier LHD-G0044 (finding 13) | +3.9 m | −4.9 m | +5.0 m | −0.4 m |
+
+Orbit 19 switches between −55.5 and −59.5 m. Orbit 85, which showed no false motion, stays between 88.1 and 89.1 m.
+
+**Check in areas that had no part in this** (Blatten in 2023, Piz Scerscen from January to August 2023; pairs of 12, 24 and 36 days):
+
+| Pairs with a change of | Blatten | Piz Scerscen |
+|---|---|---|
+| 1 m or more: median spread of false motion | 1.08 m (90 pairs) | 0.92 m (54 pairs) |
+| less than 1 m | 0.61 m (212 pairs) | 0.74 m (156 pairs) |
+
+On every track, and for each of the three time gaps, pairs with a change have the larger spread. So the *size* is confirmed.
+
+**The *pattern* is not.** Which slopes seem to move, and how far, came out wrong in both areas. We tried two formulas. A plain shift
+along the look direction gave a median rank correlation of 0.26 at Blatten, with the wrong sign on three of four tracks. A formula that
+also allows for the slope and for the subtraction of flat ground gave −0.01 at Blatten and 0.06 at Piz Scerscen. So the images cannot be corrected with this rule yet; pairs can only be left out.
+
+We have not seen the archive's processing code, so the cause is inferred. The clean solution is to geocode ESA's images ourselves, with linear
+interpolation. **Nothing in the alerting pipeline uses this rule.** A limit of 1 m would drop many pairs (about half of the
+12-day pairs on some orbits), and it has not been through a test that was fixed in advance.
 
 ### Review of the whole project (31 December 2026)
 
