@@ -175,7 +175,7 @@ the idea, and the village had already been evacuated.
   different positions, which still causes false alarms ([finding 13](docs/RESEARCH_LOG.md)).
 
 Paper draft (not peer reviewed): [paper/paper.pdf](paper/paper.pdf). Protocols: [research/](research/). All
-results, including the failed ideas: [docs/RESEARCH_LOG.md](docs/RESEARCH_LOG.md).
+results, including the failed ideas: [docs/RESEARCH_LOG.md](docs/RESEARCH_LOG.md). In one page: [docs/BENCHMARK.md](docs/BENCHMARK.md).
 
 ### Limitations
 
@@ -183,6 +183,9 @@ results, including the failed ideas: [docs/RESEARCH_LOG.md](docs/RESEARCH_LOG.md
   baseline, seen on two orbits. Slower precursors need the optional InSAR
   step (`HIMSAT_INSAR_ENABLED`, free NASA Earthdata login). That step is implemented and unit-tested,
   but it hasn't been run against live HyP3 jobs in this repository because it needs credentials.
+* **New lakes behind a blocked river are found in clear optical images only.** After 26 August 2026 two barrier lakes stood in the
+  upper Lhende Khola, and HimSat reported neither. A radar detector for new lakes failed its test (0 of 10 known lakes,
+  [protocol 4](research/PROTOCOL_LAKES.md)) and is not in use.
 * Optical evidence (cracks, turbidity, lake outlines) is unavailable under monsoon cloud. Radar
   carries the monitoring then.
 * Arrival times assume a constant flood-front speed per hazard type, so they are indicative only.
