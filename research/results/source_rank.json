@@ -30,5 +30,13 @@
   "median_share_of_places_higher": 0.245,
   "last_pass": 0.138,
   "highest_in_90_d_share_of_places_higher": 0.257
+ },
+ "brienz": {
+  "units_near": 25,
+  "places": 379,
+  "passes": 22,
+  "median_share_of_places_higher": 0.435,
+  "last_pass": 0.142,
+  "highest_in_90_d_share_of_places_higher": 0.633
  }
 }

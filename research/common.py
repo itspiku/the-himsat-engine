@@ -7,6 +7,7 @@ protocol file ``research/PROTOCOL.md`` exists (it is committed before the first 
 from __future__ import annotations
 
 import json
+import os
 import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -26,7 +27,7 @@ from himsat.detect.slip_series import (  # noqa: F401  (re-exported for the expe
 )
 
 ROOT = Path(__file__).resolve().parent.parent
-DATA = ROOT / "data" / "research"
+DATA = Path(os.environ.get("HIMSAT_RESEARCH_DIR", ROOT / "data" / "research"))  # image caches and scores (large, not in git)
 PROTOCOL = ROOT / "research" / "PROTOCOL.md"
 # last day (exclusive) that may be used for development; None = the whole area is held out
 DEV_END = {"smoke": "2026-01-01", "lhende": "2026-01-01", "khumbu": "2026-01-01"}

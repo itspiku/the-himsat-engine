@@ -47,17 +47,21 @@ def usable_since(name: str, ref: int, since: str, until: str) -> dict[str, str |
     return out
 
 
-def main(event: str, mode: str = "strict") -> None:
+def main(event: str, mode: str = "strict", measure: str = "slip") -> None:
     name, when, lat, lon, begin, ref, since = EVENTS[event]
     t_fail = datetime.fromisoformat(when)
     tf = (t_fail - datetime(1970, 1, 1)).total_seconds() / 86400
     until = (t_fail + timedelta(days=1)).strftime("%Y-%m-%d")
     levelled = mode == "levelled"  # Amendment 1
     first = since if levelled else usable_since(name, ref, since, until)
-    out: dict = {"event": event, "mode": mode, "usable_since": first}
+    scene = X.Scene
+    if measure == "match":  # PROTOCOL_MATCH.md
+        from match_loss import LossScene as scene  # noqa: N813
+    tag = f"{event}_{mode}" + ("" if measure == "slip" else f"_{measure}")
+    out: dict = {"event": event, "mode": mode, "measure": measure, "usable_since": first}
     sc = None
     if levelled or any(first.values()):
-        sc = X.Scene(name, ref, until, X.Design(level=levelled), heldout=True, since=first)
+        sc = scene(name, ref, until, X.Design(level=levelled), heldout=True, since=first)
         out["version_changes"] = sc.breaks
     if sc is None or not sc.tracks:
         out["evaluable"] = False
@@ -95,12 +99,12 @@ def main(event: str, mode: str = "strict") -> None:
                 "evaluated_years": round(p["years"], 2)}
         rank = [(lv[t][p["units"]] >= lv[t][near].max()).mean() for t in np.flatnonzero(last) if near.any() and np.isfinite(lv[t][near]).any()]
         out["share_of_slopes_above_source"] = {"median": round(float(np.median(rank)), 3), "last": round(float(rank[-1]), 3)} if rank else None
-        np.savez_compressed(C.DATA / name / f"heldout_{event}_{mode}.npz", day=sc.day, track=sc.looks["track"], level=lv.astype("float32"),
+        np.savez_compressed(C.DATA / name / f"heldout_{tag}.npz", day=sc.day, track=sc.looks["track"], level=lv.astype("float32"),
                             z=z.astype("float32"), slip=sc.looks["slip"].astype("float32"), sd=sc.looks["sd"].astype("float32"),
                             thr5=network_thresholds(lv, p["passes_per_year"], 5), near=near, dist=dist, units=p["units"], tf=tf, rc=(r0, c0))
     print(json.dumps(out, indent=1))
     (C.ROOT / "research" / "results").mkdir(exist_ok=True)
-    (C.ROOT / "research" / "results" / f"heldout_{event}_{mode}.json").write_text(json.dumps(out, indent=1))
+    (C.ROOT / "research" / "results" / f"heldout_{tag}.json").write_text(json.dumps(out, indent=1), newline="\n")
 
 
 if __name__ == "__main__":
