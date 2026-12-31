@@ -1,0 +1,143 @@
+"""Protocol 4 (PROTOCOL_LAKES.md): new lakes behind blocked rivers.
+
+    python research/new_lakes_eval.py scores AREA START END   # best score of every pass, from the local image cache
+    python research/new_lakes_eval.py event NAME              # a known lake, images from the open archive
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import sys
+import warnings
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta
+from pathlib import Path
+
+import common as C
+import numpy as np
+import rasterio
+
+from himsat.detect.new_lakes import find, possible_lakes
+from himsat.geo.grid import Grid, to_lonlat
+from himsat.ingest.dem import load_dem
+from himsat.ingest.stac import Catalog, group_acquisitions
+
+FLOOR_DB = 2.0
+MAX_AGE_DAYS, MIN_REF, MAX_REF = 60, 2, 4
+EVENTS = {  # name: (box, first day, last day of the lake)
+    "rasuwa": ((85.42, 28.24, 85.60, 28.38), "2026-08-26", "2026-09-10"),
+    "baige1": ((98.60, 30.98, 98.80, 31.30), "2018-10-10", "2018-10-13"),
+    "baige2": ((98.60, 30.98, 98.80, 31.30), "2018-11-03", "2018-11-14"),
+    "sedongpu1": ((94.80, 29.62, 95.05, 29.82), "2018-10-17", "2018-10-20"),
+    "sedongpu2": ((94.80, 29.62, 95.05, 29.82), "2018-10-29", "2018-11-01"),
+    "hitardalur": ((-22.15, 64.72, -21.85, 64.88), "2018-07-07", "2018-09-05"),
+    "hapuku": ((173.58, -42.32, 173.76, -42.17), "2016-11-13", "2017-01-12"),
+    "rishiganga": ((79.62, 30.42, 79.84, 30.54), "2021-02-07", "2021-04-08"),
+    "chilcotin": ((-122.98, 51.74, -122.60, 51.98), "2024-07-30", "2024-08-05"),
+    "blatten": ((7.74, 46.36, 7.92, 46.47), "2025-05-28", "2025-07-27"),
+    "mataian": ((121.22, 23.64, 121.38, 23.78), "2025-07-19", "2025-09-23"),
+}
+
+
+def block_db(vv_db: np.ndarray) -> np.ndarray:
+    """Average 3 × 3 pixels of 10 m in linear units; blocks with fewer than 5 valid pixels are empty."""
+    h, w = (n // 3 * 3 for n in vv_db.shape)
+    p = 10.0 ** (vv_db[:h, :w] / 10.0)
+    p = p.reshape(h // 3, 3, w // 3, 3).swapaxes(1, 2).reshape(h // 3, w // 3, 9)
+    n = np.isfinite(p).sum(-1)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return np.where(n >= 5, 10.0 * np.log10(np.nansum(p, -1) / n), np.nan).astype("float32")
+
+
+def before(images: list[np.ndarray]) -> np.ndarray:
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        return np.nanmedian(np.stack(images), axis=0)
+
+
+def run(passes: list[tuple[datetime, int, object]], load, lakes, grid: Grid, start: datetime, end: datetime) -> list[dict]:
+    """All detections above the floor for every pass in the period, one row per pass."""
+    todo = []
+    for when, orbit, ref in passes:
+        if start <= when < end:
+            earlier = [p for p in passes if p[1] == orbit and timedelta(0) < when - p[0] <= timedelta(days=MAX_AGE_DAYS)][-MAX_REF:]
+            todo.append((when, orbit, ref, [p[2] for p in earlier]))
+
+    def one(t):
+        when, orbit, ref, earlier = t
+        row = {"time": when.isoformat(timespec="minutes"), "orbit": orbit, "references": len(earlier)}
+        if len(earlier) < MIN_REF:
+            return row | {"tested": False}
+        now, olds = load(ref), [x for x in map(load, earlier) if x is not None]
+        if now is None or len(olds) < MIN_REF:
+            return row | {"tested": False}
+        hits = []
+        for f in find(lakes, before(olds), now, FLOOR_DB):
+            r, c = divmod(int(lakes.outlet[f.index]), lakes.shape[1])
+            lon, lat = to_lonlat(grid.x0 + (c + 0.5) * grid.res, grid.y0 - (r + 0.5) * grid.res, grid.epsg)
+            hits.append({"lake": f.index, "db": round(f.score_db, 2), "area_m2": round(f.area_m2), "depth_m": f.depth_m,
+                         "dam": [round(float(lon), 4), round(float(lat), 4)], "testable": round(f.testable, 2)})
+        return row | {"tested": True, "valid": round(float(np.isfinite(now).mean()), 2), "hits": hits}
+
+    with ThreadPoolExecutor(4) as ex:
+        return list(ex.map(one, todo))
+
+
+def scores(area: str, first: str, last: str) -> None:
+    folder = C.DATA / area
+    g10 = Grid(**json.loads((folder / "meta.json").read_text())["grid"])
+    grid = Grid(g10.epsg, g10.x0, g10.y0, 30.0, g10.width // 3, g10.height // 3)
+    lakes = possible_lakes(load_dem(grid, Catalog()), 30.0)
+    passes = []
+    for f in sorted((folder / "cache").glob("S1_*_VV.tif")):
+        m = re.match(r"S1_(S1.)_(\d{8}T\d{4})_R(\d{3})_VV", f.name)
+        passes.append((datetime.strptime(m[2], "%Y%m%dT%H%M"), int(m[3]), f))
+    passes.sort(key=lambda p: p[0])
+    seen: dict[Path, np.ndarray] = {}
+
+    def load(f: Path) -> np.ndarray:
+        if f not in seen:
+            with rasterio.open(f) as src:
+                a = src.read(1).astype("float32")
+            a[a == -32768] = np.nan
+            seen[f] = block_db(a / 10.0 if np.nanmax(np.abs(a)) > 100 else a)
+        return seen[f]
+
+    rows = run(passes, load, lakes, grid, datetime.fromisoformat(first), datetime.fromisoformat(last))
+    km2 = grid.width * grid.height * 0.0009
+    out = {"area": area, "from": first, "to": last, "km2": round(km2, 1), "possible_lakes": len(lakes), "passes": rows}
+    path = C.DATA / "lakes" / f"scores_{area}_{first}_{last}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(out))
+    print(area, first, last, f"{km2:.0f} km²", len(lakes), "possible lakes;", sum(r["tested"] for r in rows), "of", len(rows), "passes tested")
+
+
+def event(name: str) -> None:
+    from himsat.ingest.loader import load_s1
+
+    box, first, last = EVENTS[name]
+    start, end = datetime.fromisoformat(first), datetime.fromisoformat(last) + timedelta(days=1)
+    cat = Catalog()
+    grid = Grid.from_lonlat_bbox(box, 30.0)
+    fine = Grid(grid.epsg, grid.x0, grid.y0, 10.0, grid.width * 3, grid.height * 3)
+    lakes = possible_lakes(load_dem(grid, cat), 30.0)
+    acqs = sorted(group_acquisitions(cat.search_s1(box, start - timedelta(days=MAX_AGE_DAYS), end)), key=lambda a: a.datetime)
+    passes = [(a.datetime.replace(tzinfo=None), a.relative_orbit, a) for a in acqs]
+    with ThreadPoolExecutor(8) as ex:
+        images = dict(zip([a.key for a in acqs], ex.map(lambda a: load_s1(a, fine, cat, with_vh=False), acqs), strict=True))
+
+    def load(a) -> np.ndarray | None:
+        s = images[a.key]
+        return None if s is None else block_db(s.vv_db)
+
+    rows = run(passes, load, lakes, grid, start, end)
+    out = {"event": name, "from": first, "to": last, "possible_lakes": len(lakes), "passes": rows}
+    path = C.DATA / "lakes" / f"event_{name}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(out))
+    print(name, len(lakes), "possible lakes;", sum(r["tested"] for r in rows), "of", len(rows), "passes tested")
+
+
+if __name__ == "__main__":
+    {"scores": scores, "event": event}[sys.argv[1]](*sys.argv[2:])
