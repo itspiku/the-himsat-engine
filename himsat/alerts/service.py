@@ -137,13 +137,13 @@ def process_assessment(session: Session, site: Site, assessment: RiskAssessment,
                        dispatch: bool = True, simulate: bool = False) -> Alert | None:
     """Create the alert this assessment calls for, if any. It is not sent here: see :func:`send_due`.
 
-    ``simulate`` (hindcasts): an alert that would have gone out without review is marked as sent, so that everything after it
-    happens as it would have in live use.
+    ``simulate`` (hindcasts): nothing is sent, but every alert is marked as sent, as if an officer had approved it at once.
+    So each danger counts once, and repeats and all-clears follow as in live use.
     """
     settings = settings or get_settings()
     now = now or utcnow()
     told, draft = told_warning(session, site.id), waiting_draft(session, site.id)
-    may_send = (simulate or (settings.dispatch_enabled and dispatch)) and result.level in settings.auto_dispatch_levels
+    may_send = ((simulate or (settings.dispatch_enabled and dispatch)) and result.level in settings.auto_dispatch_levels)
     may_send = (may_send and not result.needs_confirmation
                 # old evidence (a new deployment, a worker that was down) is not a current warning
                 and now - assessment.assessed_at <= EXPIRY[result.level]
@@ -171,8 +171,9 @@ def process_assessment(session: Session, site: Site, assessment: RiskAssessment,
                "confidence": result.confidence},
         supersedes_id=replaces.id if replaces else None, **comp.texts,
     )
-    if todo.send and simulate:
-        alert.status, alert.dispatched_at, alert.approved_by = "dispatched", now, "policy:auto (simulated)"
+    if simulate:
+        alert.status, alert.dispatched_at = "dispatched", now
+        alert.approved_by = "policy:auto (simulated)" if todo.send else "officer (assumed)"
     session.add(alert)
     session.flush()
     log.warning("ALERT %s %s %s for %s (%s) via %s", alert.id, todo.kind, result.level.upper(), site.code, alert.status,

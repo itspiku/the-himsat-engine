@@ -197,7 +197,7 @@ def build_report(aoi_id: str, db_url: str, start: datetime, end: datetime, event
             "id": a.id, "site": site_by_id[a.site_id].code if a.site_id in site_by_id else a.site_id,
             "level": a.level, "kind": a.kind, "evidence_at": a.issued_at, "available_at": a.created_at,
             "lead_time_h": lead(a.created_at), "pre_event": (a.created_at < event_time) if event_time else None,
-            "without_review": a.dispatched_at is not None, "generator": a.generator, "title_en": a.title_en, "title_ne": a.title_ne, "body_en": a.body_en,
+            "without_review": (a.approved_by or "").startswith("policy:auto"), "generator": a.generator, "title_en": a.title_en, "title_ne": a.title_ne, "body_en": a.body_en,
             "body_ne": a.body_ne, "sms_en": a.sms_en, "sms_ne": a.sms_ne,
         } for a in alerts]
         ev_rows = [{"kind": e.kind, "sensor": e.sensor, "at": e.detected_at, "pre_at": e.pre_at, "lon": e.lon,

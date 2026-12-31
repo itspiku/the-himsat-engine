@@ -99,7 +99,7 @@ const STRINGS = {
   warnedYes: { en: "Warned before the event", ne: "घटनाअघि चेतावनी दिइयो" },
   warnedNo: { en: "No warning near the source before the event", ne: "घटनाअघि स्रोत नजिक चेतावनी दिइएन" },
   otherAlerts: { en: "Alerts at other sites before the event (probably false)", ne: "घटनाअघि अन्य स्थलका सूचना (सम्भवतः गलत)" },
-  autoSent: { en: "HIGH alerts are sent without review by default", ne: "उच्च जोखिमका सूचना पूर्वनिर्धारित रूपमा समीक्षाबिना पठाइन्छन्" },
+  autoSent: { en: "By default an officer reviews every alert before it is sent", ne: "पूर्वनिर्धारित रूपमा हरेक सूचना पठाउनुअघि अधिकारीले समीक्षा गर्छन्" },
   elsewhere: { en: "at another site: probably a false alarm", ne: "अर्कै स्थलमा: सम्भवतः गलत सूचना" },
   firstAlertAfter: { en: "First alert after the event", ne: "घटनापछिको पहिलो सूचना" },
   days: { en: "days", ne: "दिन" },

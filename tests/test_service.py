@@ -70,7 +70,7 @@ def test_high_alert_auto_dispatches_to_matching_subscribers(session):
                         exposure=result.exposure, confidence=result.confidence)
     session.add(ra)
     session.flush()
-    s = Settings(webhook_secret="s3cret", public_base_url="https://himsat.example.org")
+    s = Settings(webhook_secret="s3cret", public_base_url="https://himsat.example.org", auto_dispatch_levels=["high"])
     alert = process_assessment(session, site, ra, result, llm=None, settings=s, now=T)
     assert alert.status == "approved" and alert.generator == "template" and not route.called  # saved first
     dispatch_alert(session, alert, s)

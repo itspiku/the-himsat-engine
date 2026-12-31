@@ -75,7 +75,8 @@ class Settings(BaseSettings):
 
     # alerting
     dispatch_enabled: bool = True
-    auto_dispatch_levels: CsvList = Field(default_factory=lambda: ["high"])
+    # levels sent without human review. None by default: replays show that some HIGH alerts are false
+    auto_dispatch_levels: CsvList = Field(default_factory=list)
     public_base_url: str = "http://localhost:8000"
     emergency_hotline: str = "100"
     alert_sender_name: str = "HimSat Engine"

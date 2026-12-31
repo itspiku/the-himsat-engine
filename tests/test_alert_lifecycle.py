@@ -17,7 +17,7 @@ from himsat.risk.model import RiskModel, load_risk_config, ramp
 
 T = datetime(2026, 8, 24, 6, tzinfo=UTC)
 HOOK = "https://hook.example.org/a"
-S = Settings(_env_file=None, llm_backend="none")
+S = Settings(_env_file=None, llm_backend="none", auto_dispatch_levels=["high"])
 HIGH = {"velocity_ratio": 5.0, "velocity_trend": 4}
 MEDIUM = {"velocity_ratio": 3.2}
 
@@ -46,6 +46,16 @@ def assess(session, site, feats, day, *, now=None, send=True, current=1.0, kind=
             respx.post(HOOK).mock(return_value=httpx.Response(200))
             dispatch_alert(session, a, S, now=at + timedelta(hours=6))
     return a
+
+
+def test_nothing_goes_out_without_an_officer_by_default(session, site):
+    r = RiskModel().assess("slope", {**HIGH, "evidence_current": 1.0}, 0.9, 0.8)
+    ra = RiskAssessment(site_id=site.id, assessed_at=T, level=r.level, score=r.score, hazard=r.hazard, exposure=r.exposure,
+                        confidence=r.confidence, indicators={"_dynamic": r.dynamic})
+    session.add(ra)
+    session.flush()
+    a = process_assessment(session, site, ra, r, llm=None, settings=Settings(_env_file=None, llm_backend="none"), now=T)
+    assert (a.level, a.status) == ("high", "pending_review")
 
 
 def test_an_old_unsent_alert_does_not_silence_a_new_danger(session, site):

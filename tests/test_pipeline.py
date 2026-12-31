@@ -155,8 +155,8 @@ def test_monitoring_cycle_end_to_end(synthetic):
         alerts = s.scalars(select(Alert).where(Alert.site_id == lake.id)).all()
         assert alerts and alerts[0].level in ("medium", "high")
         assert "टेस्टगाउँ" in alerts[0].body_ne and "Testgaun" in alerts[0].body_en
-        # hindcast: never dispatched; a newer alert replaces an unreviewed one
-        assert [x.status for x in alerts] == ["suppressed"] * (len(alerts) - 1) + ["pending_review"]
+        # hindcast: nothing is sent, but an officer is assumed to approve every alert
+        assert {(x.status, x.approved_by) for x in alerts} == {("dispatched", "officer (assumed)")}
 
 
 def test_velocity_never_pairs_two_satellites_or_two_slice_cuts():

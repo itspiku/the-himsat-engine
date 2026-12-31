@@ -11,7 +11,7 @@ def test_the_example_env_file_loads(monkeypatch):
     for name in re.findall(r"^(HIMSAT_\w+)=", EXAMPLE.read_text(encoding="utf-8"), re.M):
         monkeypatch.delenv(name, raising=False)
     s = Settings(_env_file=EXAMPLE)
-    assert s.auto_dispatch_levels == ["high"] and s.llm_languages == ["en"] and s.admin_api_keys == []
+    assert s.auto_dispatch_levels == [] and s.llm_languages == ["en"] and s.admin_api_keys == []
     assert s.cors_origins == ["https://himsat.example.org"] and s.sms_provider == "none" and not s.sam_model
 
 
