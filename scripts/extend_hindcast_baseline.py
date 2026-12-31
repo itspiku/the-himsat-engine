@@ -16,6 +16,7 @@ from himsat.util import parse_date, setup_logging
 def main(aoi: str, name: str, start: str, end: str) -> None:
     setup_logging("INFO")
     d = hindcast_dir(name)
+    d.mkdir(parents=True, exist_ok=True)  # the baseline can be loaded before the hindcast itself
     settings = get_settings().model_copy(update={"dispatch_enabled": False})
     opts = CycleOptions(start=parse_date(start), end=parse_date(end), dispatch=False, sensors=("S1",),
                         hindcast=True, products_dir=d / "products", progress=print)
