@@ -106,6 +106,8 @@ function renderLegend(): void {
   });
 }
 
+type SlopeAt = SlopeProps & { threshold: number | null; change_threshold: number | null };
+
 function showSlopes(): void {
   const on = S.showSlopes && S.mode === "live";
   setVisible(map, "slopes-fill", on);
@@ -114,18 +116,19 @@ function showSlopes(): void {
 
 async function loadSlopes(): Promise<void> {
   const all = await Promise.all((await api.aois()).map((a) => api.slopes(a.id).catch(() => null)));
-  const features = all.flatMap((fc) => (fc ? fc.features.map((f) => ({ ...f, properties: { ...f.properties, threshold: fc.properties.threshold ?? null } })) : []));
+  const features = all.flatMap((fc) => (fc ? fc.features.map((f) => ({ ...f, properties: { ...f.properties, threshold: fc.properties.threshold ?? null, change_threshold: fc.properties.change_threshold ?? null } })) : []));
   S.slopes = features.length ? { type: "FeatureCollection", features } : null;
   setData(map, "slopes", { type: "FeatureCollection", features } as unknown as GeoJSON.FeatureCollection);
   renderLegend();
   showSlopes();
 }
 
-function slopePopup(at: { lng: number; lat: number }, p: SlopeProps & { threshold: number | null }): void {
+function slopePopup(at: { lng: number; lat: number }, p: SlopeAt): void {
   const n = (v: number | null | undefined, d = 1): string => (v === null || v === undefined ? "–" : v.toFixed(d));
-  showPopup(map, at, t(p.alarm ? "slopeAlarm" : "slopeQuiet"), [
+  showPopup(map, at, t(p.slip_alarm ? "slopeAlarm" : p.change_alarm ? "slopeChanged" : "slopeQuiet"), [
     [t("slopeSlip"), `${n(p.slip_m)} ± ${n(p.slip_se_m)} m`],
     [t("slopeScore"), `${n(p.score)} / ${n(p.threshold)}`],
+    [t("slopeChangeScore"), `${n(p.change_score)} / ${n(p.change_threshold)}`],
   ], t("slopeNote"));
 }
 
@@ -616,7 +619,7 @@ async function main(): Promise<void> {
   map.on("click", "site-dot", (e) => e.features?.[0] && selectSite(e.features[0].properties.code));
   map.on("click", "slopes-fill", (e) => {
     const above = map.queryRenderedFeatures(e.point, { layers: ["site-fill", "site-dot"] });
-    if (e.features?.[0] && !above.length) slopePopup(e.lngLat, e.features[0].properties as SlopeProps & { threshold: number | null });
+    if (e.features?.[0] && !above.length) slopePopup(e.lngLat, e.features[0].properties as SlopeAt);
   });
   const h = location.hash.replace("#", "");
   const site = h.startsWith("site=") ? h.slice(5) : null;

@@ -27,6 +27,9 @@ export interface FC<P> {
 export interface SlopeProps {
   level: number;
   alarm: boolean;
+  slip_alarm: boolean;
+  change_alarm: boolean;
+  change_score: number | null;
   score: number | null;
   slip_m: number | null;
   slip_se_m: number | null;
@@ -175,7 +178,7 @@ export const api = {
   alerts: (active = true) => req<Alert[]>(`/api/alerts?active=${active}&days=90`),
   events: () => req<FC<{ kind: string; area_m2: number; detected_at: string; confidence: number }>>(`/api/events?days=60`),
   slopes: (aoi: string) =>
-    req<FC<SlopeProps> & { properties: { threshold?: number | null } }>(`/api/slopes?aoi=${encodeURIComponent(aoi)}`),
+    req<FC<SlopeProps> & { properties: { threshold?: number | null; change_threshold?: number | null } }>(`/api/slopes?aoi=${encodeURIComponent(aoi)}`),
   aois: () => req<{ id: string; name: string; name_ne: string; bbox: [number, number, number, number] }[]>(`/api/aois`),
   hindcasts: () => req<HindcastSummary[]>(`/api/hindcasts`),
   hindcast: (name: string) => req<HindcastReport>(`/api/hindcasts/${encodeURIComponent(name)}`),
