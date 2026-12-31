@@ -37,7 +37,7 @@ def _world(monkeypatch, tmp_path, slip_m, jump_at=None, buried_from=None):
     texture = 4 * ndimage.gaussian_filter(rng.normal(size=(h, w)), 1.5) / 0.19
     dem = (4500 + 5.5 * (w - np.arange(w)))[None, :].repeat(h, 0).astype("float32")  # 29 degrees, faces east
     slope, aspect = P.slope_aspect(dem, 10.0)
-    pe, _ = S.slip_sensitivity(slope, aspect, 39.0, S.LOOK_AZIMUTH["ascending"])
+    pe, _ = S.slip_path(slope, aspect)
     zone = np.zeros((h, w), bool)
     zone[60:150, 60:150] = True
 
@@ -99,11 +99,17 @@ def test_a_buried_slope_is_reported_as_change_not_as_motion(monkeymodule, tmp_pa
     assert not [u for u in res.alarms if u.row >= 7 or u.col >= 7]
     p = next(f["properties"] for f in m.geojson(res)["features"] if f["properties"]["change_alarm"])
     assert p["alarm"] and p["change_score"] > 0
-    m.save(res)
-    m.save(res)  # the same alarm is logged once
-    lines = [json.loads(x) for x in (m.root / "alarms.jsonl").read_text().splitlines()]
-    assert len(lines) == len({(a["row"], a["col"], a["measure"]) for a in lines}) >= 1
-    assert (3, 3, "change") in {(a["row"], a["col"], a["measure"]) for a in lines}
+    # the prospective log: starts now, then holds every later pass once per measure, quiet ones included
+    m._log_passes(res, now=END - timedelta(days=60))
+    m._log_passes(res, now=END)
+    m._log_passes(res, now=END + timedelta(days=1))
+    head, *lines = [json.loads(x) for x in (m.root / "passes.jsonl").read_text().splitlines()]
+    assert datetime.fromisoformat(head["log_started"]) == END - timedelta(days=60)
+    assert len(lines) == len({(a["measure"], a["pass"]) for a in lines})
+    assert all(datetime.fromisoformat(a["pass"]) > END - timedelta(days=60) for a in lines)
+    change = [a for a in lines if a["measure"] == "change"]
+    assert any((x["row"], x["col"]) == (3, 3) for a in change for x in a["alarms"])
+    assert any(not a["alarms"] and a["units_scored"] for a in change)
 
 
 def test_quiet_slopes_do_not_alarm(monkeymodule, tmp_path_factory):

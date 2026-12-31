@@ -49,8 +49,7 @@ class Scene:
         self.watch = (dem >= 3300) & (self.slope >= 20) & (self.slope < 75)
         near = ndimage.binary_dilation(self.watch, iterations=20)  # chips must not straddle both
         self.stable = ~near & (self.slope > 3) & (self.slope < 30)
-        m = next(t for t in self.area.meta["tracks"] if t["orbit"] == orbit and t["pol"] == "VV")
-        self.pe, self.pn = S.slip_sensitivity(self.slope, self.aspect, m["incidence"], S.LOOK_AZIMUTH[m["state"]])
+        self.pe, self.pn = S.slip_path(self.slope, self.aspect)
         self.db: dict[float, np.ndarray] = {}
         self.shape = (self.grid.height // UNIT, self.grid.width // UNIT)
 

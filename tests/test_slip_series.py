@@ -2,12 +2,12 @@ import numpy as np
 import pytest
 
 from himsat.detect import slip_series as T
-from himsat.detect.slip import slip_sensitivity
+from himsat.detect.slip import slip_path
 
 
 def _geometry(rng, shape=(30, 30)):
     slope, aspect = rng.uniform(20, 45, shape), rng.uniform(0, 360, shape)
-    return (*slip_sensitivity(slope, aspect, 39.0, 79.7), rng.uniform(3000, 6000, shape))
+    return (*slip_path(slope, aspect), rng.uniform(3000, 6000, shape))
 
 
 def test_common_mode_removes_scene_errors_but_keeps_one_moving_slope():

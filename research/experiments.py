@@ -42,7 +42,6 @@ class Design:
     spread: bool = True  # divide by each slope's own past spread
     window: float = 730.0  # days of own history
     min_images: int = 12  # per track before a slope is scored
-    min_sens: float = 0.4
     level: bool = False  # join archive versions (Amendment 1)
     min_match: float = 0.5  # with ``level``: drop images whose match falls below this share of the usual
 
@@ -68,7 +67,7 @@ class Scene:
             y = np.stack([unit_slip(p, n, g.size) for p, n in zip(tr.sums, tr.n, strict=True)])
             v = remove_common_mode(y, np.where(np.isfinite(y), 0.3, np.nan), tr.pe, tr.pn, a.elev)
             cm = y - v
-            v[:, (np.hypot(tr.pe, tr.pn) < g.min_sens) | ~self.watch] = np.nan
+            v[:, ~(self.watch & tr.visible)] = np.nan
             spent, widen = np.zeros(len(v), bool), np.ones(len(v))
             if g.level:
                 m = np.array([match_quality(p, n, self.watch) for p, n in zip(tr.sums, tr.n, strict=True)])
@@ -137,6 +136,14 @@ def slow_rule(z: np.ndarray, p: dict, budget: float) -> list:
     return out
 
 
+def block_interval(days: np.ndarray, alarm: np.ndarray, start: float, end: float, block: float = 60.0, draws: int = 4000) -> list[float]:
+    """95 % interval of alarm passes per year that respects their clustering: bootstrap of ``block``-day pieces."""
+    edges = np.arange(start, end, block)
+    count = np.array([alarm[(days >= a) & (days < min(a + block, end))].sum() for a in edges])
+    pick = np.random.default_rng(0).integers(0, len(count), (draws, len(count)))
+    return [round(float(v), 2) for v in np.percentile(count[pick].sum(1), [2.5, 97.5]) / ((end - start) / 365.25)]
+
+
 def false_alarms(sc: Scene, start: str, end: str, budgets=BUDGETS) -> list[dict]:
     p = sc.period(start, end)
     z = np.where(p["units"], sc.z, np.nan)
@@ -150,7 +157,12 @@ def false_alarms(sc: Scene, start: str, end: str, budgets=BUDGETS) -> list[dict]
     for f in budgets:
         thr = network_thresholds(lv, p["passes_per_year"], f)
         t, h = np.nonzero(lv[p["i0"]:p["i1"]] > thr[p["i0"]:p["i1"], None])
-        rows.append(row("network maximum", f, [(int(a) + p["i0"], int(b)) for a, b in zip(t, h, strict=True)]))
+        r = row("network maximum", f, [(int(a) + p["i0"], int(b)) for a, b in zip(t, h, strict=True)])
+        day, hit = sc.day[p["i0"]:p["i1"]], np.isin(np.arange(p["i1"] - p["i0"]), t)
+        r["ci_60_day_blocks"] = block_interval(day, hit, C.day(start), C.day(end))
+        r["alarm_passes_by_year"] = {str(y): int(hit[(day >= C.day(f"{y}-01-01")) & (day < C.day(f"{y + 1}-01-01"))].sum())
+                                     for y in range(int(start[:4]), int(C.date(C.day(end) - 1)[:4]) + 1)}
+        rows.append(r)
         rows.append(row("own-history SR", f, slow_rule(z, p, f)))
     t, h = np.nonzero(z[p["i0"]:p["i1"]] >= 3)
     rows.append({"rule": "z >= 3", "budget": None, "slope_passes_per_year": round(len(t) / p["years"]),

@@ -38,7 +38,7 @@ class LossScene(X.Scene):
                 continue
             tr = replace(tr, day=tr.day[k], sums=tr.sums[k], n=tr.n[k], sat=tr.sat[k])
             y = -MATCH_SCALE * np.stack([unit_match(p, n, g.size) for p, n in zip(tr.sums, tr.n, strict=True)])
-            y[:, ~self.watch] = np.nan
+            y[:, ~(self.watch & tr.visible)] = np.nan
             v = remove_height_pattern(y, tr.pe, tr.pn, a.elev, tr.sat)
             spent, widen = np.zeros(len(v), bool), np.ones(len(v))
             if g.level:

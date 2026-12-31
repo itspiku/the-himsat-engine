@@ -95,3 +95,20 @@ by pass, while the 1A series itself does not change. The secondary analysis of A
 **each satellite** to the main one (`join_versions`), instead of assuming one date of change. Results on the
 development areas are identical (one satellite only). The Rasuwa secondary analysis is repeated with this
 version and both results are kept.
+
+**Bug fix 2 (31 December 2026, found by an independent review after all results were known; written before anything was
+recomputed).** The path along which slip was searched was wrong. `slip_sensitivity` assumed that a sliding point leaves a flat
+terrain model. In a terrain-corrected image, ground that slides along the slope stays on the terrain and is drawn at its true
+horizontal position, so the shift is cos(slope) metres downhill per metre of slip, for every viewing direction. The old path was
+up to twice as long on slopes facing away from the radar and too short, or reversed, on slopes facing it. The test of the
+estimator used the same wrong path and could not notice. What changes:
+
+- path: `slip_path`; checked against terrain correction solved from first principles (`tests/test_slip.py`);
+- mask: slopes in layover or shadow are left out (`radar_visible`) instead of slopes with a "sensitivity" below 0.4;
+- the response of the estimator (true against reported slip) is measured again and used in the simulations;
+- the chance rate uses a circle of 1 km, as this protocol says, and not a square.
+
+Everything else stays: areas, dates, budget, thresholds, detection rule, events. All curves, audits, events and simulations are
+computed again **once**, for both measures, and both results are reported. The old ones are in `results/before_geometry_fix/`. The
+events are no longer unseen, so the new results are a correction and not a second chance: an alarm that appears only now
+would be reported, but not counted as a success of the rule.

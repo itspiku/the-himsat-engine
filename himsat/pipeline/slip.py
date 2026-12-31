@@ -64,7 +64,6 @@ class SlopeConfig:
     history_days: float = 730.0  # each slope is compared with this much of its own past
     shared_patterns: int = 3  # scene-wide patterns removed from every slope
     not_before: str = "2022-08-01"  # the open archive changed its geocoding several times before
-    min_sensitivity: float = 0.4
 
     @classmethod
     def load(cls) -> SlopeConfig:
@@ -111,6 +110,7 @@ class SlopeResult:
     change_threshold: float = float("inf")
     images_added: int = 0
     version_changes: dict[str, list[str]] = field(default_factory=dict)
+    passes: list[dict] = field(default_factory=list)  # every pass of the last year, for the prospective log
 
     @property
     def alarms(self) -> list[SlopeUnit]:
@@ -212,7 +212,8 @@ class SlopeMonitor:
         tr, last = self.terrain, track[-1]
         look = S.LOOK_AZIMUTH.get(last.orbit_state or "", 280.5)
         inc = self._incidence(last, look)
-        m = P.ProfileMatcher(self.grid, tr["use"], tr["stable"], *S.slip_sensitivity(tr["slope"], tr["aspect"], inc, look))
+        use = tr["use"] & S.radar_visible(tr["slope"], tr["aspect"], inc, look)
+        m = P.ProfileMatcher(self.grid, use, tr["stable"], *S.slip_path(tr["slope"], tr["aspect"]))
         common, added = m.reference(stack), 0
         folder.mkdir(parents=True, exist_ok=True)
         for k, acq in enumerate(todo, 1):
@@ -251,12 +252,13 @@ class SlopeMonitor:
             return None
         rows.sort(key=lambda r: r[0])
         tr, y = self.terrain, np.stack([r[1] for r in rows])
-        pe, pn = S.slip_sensitivity(tr["c_slope"], tr["c_aspect"], float(np.median([r[3] for r in rows])), rows[0][4])
+        pe, pn = S.slip_path(tr["c_slope"], tr["c_aspect"])
+        seen = self.watch & S.radar_visible(tr["c_slope"], tr["c_aspect"], float(np.median([r[3] for r in rows])), rows[0][4])
         y = T.remove_common_mode(y, np.where(np.isfinite(y), 0.3, np.nan), pe, pn, tr["c_elev"])
-        y[:, (np.hypot(pe, pn) < self.cfg.min_sensitivity) | ~self.watch] = np.nan
+        y[:, ~seen] = np.nan
         sat = np.array([r[5] for r in rows])
         loss = -P.MATCH_SCALE * np.stack([r[6] for r in rows])
-        loss[:, ~self.watch] = np.nan
+        loss[:, ~seen] = np.nan
         loss = T.remove_height_pattern(loss, pe, pn, tr["c_elev"], sat)
         return {"day": np.array([r[0] for r in rows]), "y": y, "loss": loss, "match": np.array([r[2] for r in rows]),
                 "satellite": sat}
@@ -349,7 +351,14 @@ class SlopeMonitor:
             return None
         score = slope_scores(np.where(units, lk["z"], np.nan).reshape(len(days), -1), self.cfg.passes)
         thr = network_thresholds(score, float(year.sum()), self.cfg.false_alarms_per_year)
-        return {"n": n, "units": units, "recent": recent, "threshold": float(thr[-1]),
+        passes = []
+        for t in np.flatnonzero(year):
+            hit = np.flatnonzero(score[t] > thr[t])
+            passes.append({"pass": datetime.fromtimestamp(days[t] * 86400, UTC).isoformat(timespec="seconds"),
+                           "track": str(lk["track"][t]), "units_scored": int(np.isfinite(score[t]).sum()),
+                           "threshold": round(float(thr[t]), 2) if np.isfinite(thr[t]) else None,
+                           "alarms": [(*(int(v) for v in divmod(int(h), units.shape[1])), round(float(score[t][h]), 2)) for h in hit]})
+        return {"n": n, "units": units, "recent": recent, "threshold": float(thr[-1]), "passes": passes,
                 "alarm": (score[recent] > thr[recent, None]).any(axis=0).reshape(units.shape),
                 "top": np.maximum(score[recent].max(axis=0, initial=0.0), 0.0).reshape(units.shape)}
 
@@ -378,7 +387,8 @@ class SlopeMonitor:
                                  float(tr["c_slope"][r, c]), float(top[r, c]), b, float(slip[r, c]), float(se[r, c]),
                                  datetime.fromtimestamp(last * 86400, UTC), float(n[r, c]), bool(alarm[r, c]),
                                  *((float(e["top"][r, c]), be, bool(e["alarm"][r, c])) if e else ())))
-        return SlopeResult(out, b, be, version_changes=lk["changes"])
+        passes = [{"measure": m, **p} for m, s in (("motion", q), ("change", e)) if s for p in s["passes"]]
+        return SlopeResult(out, b, be, version_changes=lk["changes"], passes=passes)
 
     # -- output ----------------------------------------------------------------------------
     def geojson(self, res: SlopeResult) -> dict:
@@ -403,19 +413,29 @@ class SlopeMonitor:
                                "units": len(res.units), "archive_changes": res.version_changes,
                                "false_alarms_per_year": self.cfg.false_alarms_per_year}}
 
-    def _log_alarms(self, res: SlopeResult) -> None:
-        """Append every new alarm with the time it was raised. Lines are never changed afterwards, so the frozen
-        rules can be scored later against what really happened (research/PROTOCOL.md, prospective test)."""
-        path = self.root / "alarms.jsonl"
-        old = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()] if path.exists() else []
-        now = datetime.now(UTC)
-        known = {(a["row"], a["col"], a["measure"]) for a in old if now - datetime.fromisoformat(a["raised"]) < timedelta(days=60)}
-        new = [{"raised": now.isoformat(timespec="seconds"), "measure": m, "row": u.row, "col": u.col, "lon": round(u.lon, 5),
-                "lat": round(u.lat, 5), "score": round(s, 2), "threshold": round(t, 2) if np.isfinite(t) else None,
-                "last_look": u.last_look.isoformat(), "allowed_per_year": self.cfg.false_alarms_per_year}
-               for u in res.alarms for m, on, s, t in (("motion", u.alarm, u.score, u.threshold),
-                                                       ("change", u.change_alarm, u.change_score, u.change_threshold))
-               if on and (u.row, u.col, m) not in known]
+    def _log_passes(self, res: SlopeResult, now: datetime | None = None) -> None:
+        """Append every pass that came after the log was started, with or without an alarm, once and for each measure.
+
+        The budget counts alarm passes among scored passes, so quiet passes and passes without a score have to be on
+        record too. Lines are never changed afterwards: what is written is what was known at that time
+        (research/PROTOCOL.md, prospective test).
+        """
+        path, now = self.root / "passes.jsonl", now or datetime.now(UTC)
+        if not path.exists():
+            path.write_text(json.dumps({"log_started": now.isoformat(timespec="seconds"),
+                                        "allowed_per_year": self.cfg.false_alarms_per_year}) + "\n", encoding="utf-8", newline="\n")
+        lines = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()]
+        started, known = datetime.fromisoformat(lines[0]["log_started"]), {(a["measure"], a["pass"]) for a in lines[1:]}
+        new = []
+        for p in res.passes:
+            if datetime.fromisoformat(p["pass"]) <= started or (p["measure"], p["pass"]) in known:
+                continue
+            alarms = []
+            for r, c, score in p["alarms"]:
+                x, y = self.grid.xy((r + 0.5) * CELL_PX - 0.5, (c + 0.5) * CELL_PX - 0.5)
+                lon, lat = to_lonlat(float(x), float(y), self.grid.epsg)
+                alarms.append({"row": r, "col": c, "lon": round(float(lon), 5), "lat": round(float(lat), 5), "score": score})
+            new.append({"logged": now.isoformat(timespec="seconds"), **p, "alarms": alarms})
         if new:
             with path.open("a", encoding="utf-8", newline="\n") as f:
                 f.writelines(json.dumps(a) + "\n" for a in new)
@@ -426,5 +446,5 @@ class SlopeMonitor:
         tmp = path.with_suffix(".tmp")
         tmp.write_text(json.dumps(self.geojson(res)), encoding="utf-8")
         tmp.replace(path)
-        self._log_alarms(res)
+        self._log_passes(res)
         return path

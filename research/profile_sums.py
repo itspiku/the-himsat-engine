@@ -66,7 +66,8 @@ def main() -> None:
             log(a.name, tr["orbit"], tr["pol"], "only", b.count, "reference images: skipped")
             continue
 
-        m = ProfileMatcher(grid, use, stable, *S.slip_sensitivity(slope, aspect, tr["incidence"], S.LOOK_AZIMUTH[tr["state"]]),
+        seen = S.radar_visible(slope, aspect, tr["incidence"], S.LOOK_AZIMUTH[tr["state"]])
+        m = ProfileMatcher(grid, use & seen, stable, *S.slip_path(slope, aspect),
                            chip=a.chip, step=a.step)
         common, rows = m.reference(b), []
         for x in sorted(files):

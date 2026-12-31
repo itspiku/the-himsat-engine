@@ -78,16 +78,19 @@ def main(event: str, mode: str = "strict", measure: str = "slip") -> None:
         dist = np.hypot(rr - r0, cc - c0) * sc.area.meta["cell_m"] / 1000
         near, last = (dist <= RADIUS_KM) & p["units"], keep & (sc.day >= tf - WINDOW)
         out |= {"evaluable": True, "tracks": [t[0].name for t in sc.tracks], "units": int(p["units"].sum()), "units_near": int(near.sum()),
-                "passes_last_90_d": int(last.sum()), "budgets": {}}
+                "passes_last_90_d": int(last.sum()),
+                "passes_scored_near_source": int((last & np.isfinite(lv[:, near]).any(1)).sum()) if near.any() else 0,
+                "budgets": {}}
         for f in (5, 2, 20):
             thr = network_thresholds(lv, p["passes_per_year"], f)
             hit = (lv > thr[:, None]) & keep[:, None]
             t_near = np.flatnonzero(hit[:, near].any(1) & last)
             recent = hit[last].any(0)
             far = np.flatnonzero(p["units"] & (dist >= FAR_KM))
-            al = recent.reshape(-1, sc.ncol)
-            k = int(RADIUS_KM * 1000 / sc.area.meta["cell_m"])
-            chance = np.mean([al[max(0, rr[h] - k):rr[h] + k + 1, max(0, cc[h] - k):cc[h] + k + 1].any() for h in far]) if len(far) else np.nan
+            # the same circle as for the source (a square until 31 December 2026, which gave slightly higher rates)
+            hr, hc = rr[recent], cc[recent]
+            km = sc.area.meta["cell_m"] / 1000
+            chance = np.mean([(np.hypot(hr - rr[h], hc - cc[h]) * km <= RADIUS_KM).any() for h in far]) if len(far) else np.nan
             i0 = p["i0"]
             t, h = np.nonzero(hit[i0:])
             out["budgets"][f] = {

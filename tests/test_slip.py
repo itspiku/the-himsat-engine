@@ -3,6 +3,7 @@
 import numpy as np
 import pytest
 from scipy import ndimage
+from scipy.optimize import brentq
 
 from himsat.detect import slip as S
 
@@ -25,15 +26,32 @@ def _move(truth, east_m, north_m):
     return ndimage.shift(truth, (-north_m / RES, east_m / RES), order=3, mode="nearest")
 
 
-def test_sensitivity_depends_on_which_way_the_slope_faces():
-    away = S.slip_sensitivity(np.array(35.0), np.array(79.0), 39.0, 79.0)
-    facing = S.slip_sensitivity(np.array(35.0), np.array(259.0), 39.0, 79.0)
-    assert np.hypot(*away) == pytest.approx(np.cos(np.radians(35)) + np.sin(np.radians(35)) / np.tan(np.radians(39)), rel=1e-4)
-    assert np.hypot(*facing) < 0.15  # nearly invisible: horizontal and vertical motion cancel
-    # flat ground: apparent shift equals the horizontal motion, whatever the geometry
-    flat = S.slip_sensitivity(np.array(0.0), np.array(120.0), 39.0, 281.0)
-    assert flat[0] == pytest.approx(np.sin(np.radians(120)), abs=1e-5)
-    assert flat[1] == pytest.approx(np.cos(np.radians(120)), abs=1e-5)
+@pytest.mark.parametrize(("slope", "aspect"), [(35, 79), (25, 259), (35, 349), (30, 120), (0, 200)])
+def test_path_agrees_with_terrain_correction_done_from_first_principles(slope, aspect):
+    """Where is a point drawn after it slid down a plane? Solved from range and flight position, without our formula."""
+    incidence, look = np.radians(39.0), np.radians(79.0)
+    b, a = np.radians(slope), np.radians(aspect)
+    down, across = np.array([np.sin(a), np.cos(a)]), np.array([np.sin(look), np.cos(look)])
+    along = np.array([-across[1], across[0]])
+    satellite = np.array([*(-across * 693e3 * np.tan(incidence)), 693e3])
+
+    def ground(p):  # the terrain model
+        return np.array([*p, -np.tan(b) * (p @ down)])
+
+    moved = ground(4.0 * np.cos(b) * down)  # 4 m of slip along the slope
+    seen_range, seen_along = np.linalg.norm(moved - satellite), moved[:2] @ along
+    u = brentq(lambda x: np.linalg.norm(ground(x * across + seen_along * along) - satellite) - seen_range, -40, 40)
+    drawn = (u * across + seen_along * along) / 4.0
+    assert np.array(S.slip_path(np.array(float(slope)), np.array(float(aspect)))) == pytest.approx(drawn, abs=1e-3)
+
+
+def test_layover_and_shadow_are_hidden():
+    def seen(slope, aspect):
+        return bool(S.radar_visible(np.array(slope), np.array(aspect), 39.0, 79.0))
+
+    assert seen(35.0, 259.0) and not seen(45.0, 259.0)  # facing the radar: hidden once steeper than the line of sight
+    assert seen(45.0, 79.0) and not seen(55.0, 79.0)  # facing away: hidden once the sight line misses it
+    assert seen(70.0, 349.0)  # along the flight line neither happens
 
 
 @pytest.mark.parametrize("slip", [0.0, 0.5, 2.0])

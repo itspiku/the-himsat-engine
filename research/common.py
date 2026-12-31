@@ -51,8 +51,9 @@ class Track:
     pol: str
     day: np.ndarray
     sums: np.ndarray  # (time, sum, row, col)
-    pe: np.ndarray  # cell-mean apparent shift per metre of slip
+    pe: np.ndarray  # cell-mean shift of the image per metre of slip
     pn: np.ndarray
+    visible: np.ndarray  # False in layover and shadow
     n: np.ndarray | None = None  # chips per cell (correlation curves only)
     sat: np.ndarray | None = None  # satellite of each image
 
@@ -102,8 +103,9 @@ def load(name: str, heldout: bool = False, ref: int | str | None = None, kind: s
             continue
         z = np.load(path)
         k = z["day"] < cut
-        pe, pn = S.slip_sensitivity(st["slope"], aspect, t["incidence"], S.LOOK_AZIMUTH[t["state"]])
-        tracks.append(Track(f"R{t['orbit']:03d}", t["pol"], z["day"][k], z["sums" if kind == "R" else "prof"][k], pe, pn,
+        pe, pn = S.slip_path(st["slope"], aspect)
+        seen = S.radar_visible(st["slope"], aspect, t["incidence"], S.LOOK_AZIMUTH[t["state"]])
+        tracks.append(Track(f"R{t['orbit']:03d}", t["pol"], z["day"][k], z["sums" if kind == "R" else "prof"][k], pe, pn, seen,
                             z["n"][k] if kind == "P" else None, satellites(d, t["orbit"], t["pol"], z["day"][k])))
     return Area(name, tracks, st["elev"], st["slope"], aspect, meta)
 

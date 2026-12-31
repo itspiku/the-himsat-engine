@@ -40,8 +40,7 @@ def main(name: str, orbit: int, pol: str = "VV") -> None:
     days = np.array(sorted(files))
     dem = load_dem(grid)
     slope, aspect = slope_aspect(ndimage.gaussian_filter(dem, 2), grid.res)
-    m = next(t for t in area.meta["tracks"] if t["orbit"] == orbit and t["pol"] == pol)
-    pe, pn = S.slip_sensitivity(slope, aspect, m["incidence"], S.LOOK_AZIMUTH[m["state"]])
+    pe, pn = S.slip_path(slope, aspect)
     use, stable = (slope >= 8) & (slope < 75), (dem < np.median(dem)) & (slope > 2) & (slope < 35)
     lab, shp = S.base_labels(grid.shape, 30)
 
@@ -64,7 +63,7 @@ def main(name: str, orbit: int, pol: str = "VV") -> None:
     with ThreadPoolExecutor(3) as ex:
         res = list(ex.map(one, days))
     r = C.solve_series(np.stack([x[0] for x in res]), 3)
-    cpe, cpn = S.slip_sensitivity(area.slope, area.aspect, m["incidence"], S.LOOK_AZIMUTH[m["state"]])
+    cpe, cpn = S.slip_path(area.slope, area.aspect)
     y = C.remove_common_mode(r["slip"], r["se"], cpe, cpn, area.elev)
     np.savez_compressed(C.DATA / name / f"fixed_R{orbit:03d}_{pol}.npz", day=days, y=y.astype("float32"),
                         shift=np.array([x[1] for x in res]), platform=np.array([files[d].name[3:6] for d in days]))

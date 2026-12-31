@@ -1,6 +1,6 @@
 """Does the final estimator report the slip that really happened? Real images, warped by a known slip.
 
-Patches of 900 m are moved downslope by a known amount through the full radar geometry of the track, the
+Patches of 900 m are moved downslope by a known amount, the
 rest of the image stays, and the whole chain (matching, co-registration, stacking) measures them again.
 
     python research/exp_response.py lhende 64 16 19 85 121
@@ -41,8 +41,9 @@ def main(name: str, chip: str, step: str, *orbits: str) -> None:
             if t.year == 2023:
                 files[t] = p
         ts = sorted(files)
-        pe, pn = S.slip_sensitivity(slope, aspect, tr["incidence"], S.LOOK_AZIMUTH[tr["state"]])
-        m, b = ProfileMatcher(grid, use, stable, pe, pn, chip=int(chip), step=int(step)), S.ReferenceBuilder(grid.shape)
+        pe, pn = S.slip_path(slope, aspect)
+        seen = S.radar_visible(slope, aspect, tr["incidence"], S.LOOK_AZIMUTH[tr["state"]])
+        m, b = ProfileMatcher(grid, use & seen, stable, pe, pn, chip=int(chip), step=int(step)), S.ReferenceBuilder(grid.shape)
         for t in ts[::2]:
             b.add(cached_db(files[t]))
         ref = m.reference(b)
@@ -55,7 +56,7 @@ def main(name: str, chip: str, step: str, *orbits: str) -> None:
         mask = ndimage.gaussian_filter(np.kron(zone, np.ones((CELL, CELL)))[:grid.height, :grid.width].astype("float32"), 2)
         ce = lambda x: x[CELL // 2::CELL, CELL // 2::CELL]  # noqa: E731
         ok = np.zeros(m.shape, bool)
-        good = (ndimage.uniform_filter(dem, 90) >= 3300) & (ndimage.uniform_filter(slope, 90) >= 20) & (ndimage.uniform_filter(np.hypot(pe, pn), 90) >= 0.4)
+        good = (ndimage.uniform_filter(dem, 90) >= 3300) & (ndimage.uniform_filter(slope, 90) >= 20) & (ndimage.uniform_filter(seen.astype("float32"), 90) >= 0.9)
         g = ce(good)
         ok[:g.shape[0], :g.shape[1]] = g
         pick = np.ix_(cr, cc_)

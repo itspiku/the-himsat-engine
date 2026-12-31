@@ -51,8 +51,7 @@ def main(name: str, orbit: int, start: str = "2022-01-01", end: str = "2024-01-0
     stable = (dem < np.median(dem)) & (slope > 3) & (slope < 30)
     watch = (dem >= 3300) & (slope >= 20)
     tr = next(t for t in area.tracks if t.name == f"R{orbit:03d}" and t.pol == "VV")
-    meta = next(t for t in area.meta["tracks"] if t["orbit"] == orbit and t["pol"] == "VV")
-    pe, pn = S.slip_sensitivity(slope, aspect, meta["incidence"], S.LOOK_AZIMUTH[meta["state"]])
+    pe, pn = S.slip_path(slope, aspect)
     a = np.radians(aspect)
     response = pe * np.sin(a) + pn * np.cos(a)  # metres that v1.0 reads per metre of true slip
     shp = (grid.height // UNIT_PX, grid.width // UNIT_PX)

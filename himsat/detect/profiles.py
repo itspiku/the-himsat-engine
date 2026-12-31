@@ -35,7 +35,7 @@ def highpass(img: np.ndarray, device: str, chip: int = CHIP) -> torch.Tensor:
 
 
 class ProfileMatcher:
-    """Correlation curves on one track. ``pe``/``pn``: apparent shift per metre of slip (``slip_sensitivity``)."""
+    """Correlation curves on one track. ``pe``/``pn``: shift of the image per metre of slip (``slip_path``)."""
 
     def __init__(self, grid: Grid, use: np.ndarray, stable: np.ndarray, pe: np.ndarray, pn: np.ndarray,
                  device: str | None = None, chip: int = CHIP, step: int = STEP):

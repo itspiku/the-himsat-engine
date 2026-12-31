@@ -3,12 +3,11 @@
 Pairwise offset tracking (:mod:`himsat.detect.velocity`) compares two speckled images chip by chip and
 takes the median of the chips. Three things limit it on steep ground, and this module addresses each:
 
-1. **Radar geometry.** RTC images are geocoded with a fixed DEM, so a point that moves is drawn in the
-   wrong place. For a unit slip straight down a slope of angle β, the drawn position moves along the
-   ground-range direction g by ``u_h·g + sin β / tan θ`` (θ = incidence angle) and along the flight
-   direction by ``u_h·a``. A slope facing away from the radar is therefore *more* visible than its
-   horizontal motion suggests, and one facing it may be invisible. :func:`slip_sensitivity` returns
-   this apparent shift per metre of slip, for every pixel.
+1. **Radar geometry.** RTC images are geocoded with a DEM: an echo is drawn where its range fits the terrain. Ground
+   that slides along the slope stays on that terrain, so it is drawn at its true horizontal position, whichever
+   way the slope faces. A metre of slip down a slope of angle β moves the image by cos β metres downhill
+   (:func:`slip_path`). Slopes in layover or shadow show nothing usable (:func:`radar_visible`). *Until 31 December 2026
+   this module used the shift of a point that leaves flat ground, up to twice as large; see docs/RESEARCH_LOG.md, finding 14.*
 2. **Reference noise.** Each image is compared with a multi-year, same-season mean of earlier images,
    which has little speckle. Every date gets its own position with its own independent error.
 3. **Estimation.** The shifts of interest are far below one pixel, so the image change is linear in
@@ -65,17 +64,21 @@ def incidence_at(footprint_lonlat, lon: float, lat: float, look_azimuth_deg: flo
     return float(np.degrees(np.interp(target, ground_angle(incs), incs)))
 
 
-def slip_sensitivity(slope_deg: np.ndarray, aspect_deg: np.ndarray, incidence_deg: np.ndarray | float,
-                     look_azimuth_deg: float) -> tuple[np.ndarray, np.ndarray]:
-    """Apparent (east, north) shift in a geocoded radar image per metre of downslope slip."""
+def slip_path(slope_deg: np.ndarray, aspect_deg: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """(East, north) shift in a terrain-corrected image per metre of slip along the line of steepest descent."""
     b, a = np.radians(slope_deg), np.radians(aspect_deg)
-    th, lk = np.radians(incidence_deg), np.radians(look_azimuth_deg)
-    ue, un = np.cos(b) * np.sin(a), np.cos(b) * np.cos(a)
-    ge, gn = np.sin(lk), np.cos(lk)  # ground range, away from the radar
-    ae, an = -gn, ge  # perpendicular to it (flight line; its sign does not matter)
-    rng = ue * ge + un * gn + np.sin(b) / np.tan(th)
-    azi = ue * ae + un * an
-    return (rng * ge + azi * ae).astype("float32"), (rng * gn + azi * an).astype("float32")
+    return (np.cos(b) * np.sin(a)).astype("float32"), (np.cos(b) * np.cos(a)).astype("float32")
+
+
+def radar_visible(slope_deg: np.ndarray, aspect_deg: np.ndarray, incidence_deg: float, look_azimuth_deg: float) -> np.ndarray:
+    """False in layover (steeper towards the radar than the line of sight) and in shadow.
+
+    Only the slope itself is considered, not layover or shadow cast by neighbouring terrain.
+    """
+    towards = np.cos(np.radians(aspect_deg - look_azimuth_deg))  # +1: the slope falls away from the radar
+    tilt = np.degrees(np.arctan(np.tan(np.radians(slope_deg)) * towards))
+    local = incidence_deg + tilt  # angle between the line of sight and the slope's normal, in the plane of view
+    return (local > 0.0) & (local < 90.0)
 
 
 def condition(db: np.ndarray, low: float = 1.0, high: float = 10.0) -> np.ndarray:

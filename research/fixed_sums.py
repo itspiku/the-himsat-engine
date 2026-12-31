@@ -55,7 +55,7 @@ def main() -> None:
         dst = out / f"R{tr['orbit']:03d}_{tr['pol']}.npz"
         if dst.exists() and len(np.load(dst)["day"]) >= 0.97 * len(files):
             continue
-        pe, pn = S.slip_sensitivity(slope, aspect, tr["incidence"], S.LOOK_AZIMUTH[tr["state"]])
+        pe, pn = S.slip_path(slope, aspect)
         in_ref = {x for x in files if C.day(f"{a.ref}-01-01") <= x < C.day(f"{a.ref + 1}-01-01")}
         b = S.ReferenceBuilder(grid.shape)
         for x in sorted(in_ref):

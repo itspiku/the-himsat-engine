@@ -164,7 +164,7 @@ def main() -> None:
         incs = [S.incidence_at(shape(geoms[i.id]), lon, lat, lk) for q in qs[-30:] for i in q.items if i.id in geoms]
         incs = [v for v in incs if v]
         inc = float(np.median(incs)) if incs else 39.0
-        pe, pn = S.slip_sensitivity(slope, aspect, inc, lk)
+        pe, pn = S.slip_path(slope, aspect)
         sens = cell_mean(np.hypot(pe, pn))
         for pol in a.pols:
             t0 = time.time()
