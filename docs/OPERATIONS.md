@@ -51,28 +51,40 @@ acquisition. A 3-hour cycle therefore catches each new pass soon after publicati
 ## 3. Alert handling
 
 * **Every alert waits for review** by default. The hindcast shows that some HIGH alerts are false. **A waiting alert reaches
-  nobody**, so somebody has to be told at once: let your monitoring call the duty officer when
-  `himsat_alerts{status="pending_review"}` in `GET /metrics` is above 0, and check the queue every day.
+  nobody**, so somebody has to be told at once. Let your monitoring call the duty officer
+  - when `himsat_newest_draft_timestamp` in `GET /metrics` changes to a new value (a new alert is waiting, also if others wait already), and
+  - as long as `himsat_alerts{status="pending_review",level=~"high.*"}` is above 0. `high_unconfirmed` is a HIGH with little
+    confidence, which is issued as MEDIUM.
+
+  Check the queue every day as well.
 * `HIMSAT_AUTO_DISPATCH_LEVELS=high` sends HIGH alerts with sufficient confidence without review. We do not recommend it until
   you know your false-alarm rate. Even then some HIGH alerts wait: when the evidence is older than 72 h (a new deployment, a worker that was
-  down), when a warning for that site was cancelled in the last 7 days, and when an alert is only renewed.
+  down), when an officer cancelled a warning for that site in the last 7 days, and when an alert is only renewed.
 * **MEDIUM**, low-confidence HIGH ("needs confirmation") and all-clear messages wait in the
   **review queue**: map → *Admin*, or `himsat alerts list --status pending_review`.
 * The duty officer reads the Nepali and English text, checks the site on the map (outline,
   flow path, evidence chart) and approves or cancels. Approval is logged with the officer's
   name (`approved_by`).
 * Every alert records the generator (`template` or `llm:<model>`) and the validator report.
-* Repeats: what counts is what people *received*. While a warning is in force (72 h for HIGH, 7 days for MEDIUM), a
+* Repeats: what counts is what people *received*. An alert that has reached nobody stays `approved`, and is tried again until it runs out. While a warning is in force (72 h for HIGH, 7 days for MEDIUM), a
   second one at the same level is made only after 24 h (HIGH) or 72 h (MEDIUM) **and** if the score has risen by at least
   0.10. When it runs out and the site is still dangerous, a renewal waits for review. MEDIUM→HIGH is immediate. A draft
   that nobody received never holds back a warning.
-* Drafts disappear from the queue when newer measurements contradict them. A warning that has run out cannot be approved.
+* Drafts disappear from the queue when newer measurements contradict them.
+* A warning that has run out (72 h or 7 days after the image) stays in the queue, marked as such. Check the site first. You can
+  then send it all the same; the console asks again (`himsat alerts approve ID --user NAME --old-evidence`).
 * All-clear: drafted when people were warned and a valid comparison shows that the change is over. It always waits for
-  review. Missing or uncertain measurements never lead to an all-clear.
+  review, is valid for 48 h after its approval, and goes to those who received the warning. Missing or uncertain measurements never lead to an
+  all-clear. **Landslide sites get none**: they are assessed only when new change is seen, so their warnings simply run out.
 * Cancelling stops the sending at once, but does not tell people who already received the alert. Tell them yourself.
 * Failed deliveries are repeated by themselves with growing pauses (5 minutes to 1 hour) as long as the alert is in force
-  and nothing newer has gone out, or at once with `himsat alerts retry`. `dispatched` does not prove that anyone was reached: a channel that is not set up is skipped.
+  and nothing newer has gone out, or at once with `himsat alerts retry`. A message that could not be sent because its channel is not set up is noted as
+  `skipped` and sent once the channel works. `dispatched` means that at least one message was accepted, or that the alert has no subscribers.
   Check `GET /api/admin/alerts/{id}/deliveries`.
+* If an SMS or mail gateway takes a message and does not answer, nobody can know whether it arrived. HimSat sends it once more after
+  30 minutes (`unsure`) and then leaves it alone (`unconfirmed`). Webhooks are repeated until they answer; the receiver can recognise a repeat by the alert's `id`.
+* **Use PostgreSQL for live alerts** (the container setup does). SQLite is locked while an image is processed, which can take minutes, and
+  an approval then fails with "database is busy".
 
 ### Recommended subscriber set (Rasuwa example)
 
@@ -117,7 +129,7 @@ downstream asset** lies inside their area.
   season first: `python scripts/extend_hindcast_baseline.py` before a hindcast, or for live monitoring
   `himsat run <aoi> --backfill --start <one year ago>`. Backfilled alerts are timed as when the data
   arrived and are never sent. Then run `himsat reassess <aoi>` so every assessment uses the full
-  history. The live reassess refuses to run once any alert has been dispatched.
+  history. What is still dangerous then waits in the review queue. The live reassess refuses to run once any alert has been dispatched.
 * Thresholds that most affect false alarms: `windows.velocity_min_z`, the watch-cell test in
   `himsat/detect/cells.py` (z ≥ 3 against the site's measured noise floor, ≥ 0.05 m/day,
   ≥ 2× baseline, ≥ 2 orbits), SAR change

@@ -33,11 +33,17 @@ that produced them.
 - nginx and systemd deployment examples, plus a contributing guide and security policy.
 
 ### Changed
+- Alerts after a second independent review. An alert counts as received only once somebody has it; until then it stays `approved` and is tried again.
+  HIGH with little confidence is no longer hidden behind a waiting MEDIUM. An officer can send an alert whose evidence is old after a
+  second confirmation. A gateway that does not answer gets a message twice at most (it could be dozens of times). All-clears go to those who
+  were warned. `redispatch` obeys the same rules as normal sending. `himsat reassess` on a live database no longer marks alerts as sent.
+- `/metrics`: `himsat_alerts` has the labels level, kind and expired, empty groups disappear, and `himsat_newest_draft_timestamp` is new.
+- Database: new column `alerts.cancelled_at` (`himsat db upgrade`).
 - The README, the map and the alert texts describe HimSat as monitoring, not as early warning: it ranks sites and shows
   changes after an event. It has not predicted a slope failure.
 - **Every alert now waits for an officer by default**, also HIGH ones. To keep the old behaviour, set
   `HIMSAT_AUTO_DISPATCH_LEVELS=high`.
-- Hindcasts assume that an officer approves every alert at once. So each danger counts once, and repeats and all-clears
+- Hindcasts assume that an officer approves every alert at once. So a danger that lasts counts once, with updates listed separately, and repeats and all-clears
   follow as in live use.
 - Monitoring prepares several map tiles at the same time (`HIMSAT_COMPUTE_WORKERS`). Results do not depend on the number.
 - Risk model `2026.12-9`: pairs that share one radar image count as one measurement of a speed-up, and a scar seen from
