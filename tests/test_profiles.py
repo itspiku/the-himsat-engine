@@ -4,9 +4,11 @@ import numpy as np
 import pytest
 from scipy import ndimage
 
-from himsat.detect import profiles as P
 from himsat.detect.slip import ReferenceBuilder
 from himsat.geo.grid import Grid
+
+pytest.importorskip("torch")  # optional: the [slopes] extra
+from himsat.detect import profiles as P  # noqa: E402
 
 GRID = Grid(epsg=32645, x0=0.0, y0=3600.0, res=10.0, width=360, height=360)
 

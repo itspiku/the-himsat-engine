@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=69", "wheel"]
+requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,7 +8,8 @@ version = "1.0.0"
 description = "HimSat Engine — open-source satellite early warning for Himalayan glacier and glacial-lake hazards"
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "Apache-2.0" }
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 authors = [{ name = "HimSat Engine contributors" }]
 dependencies = [
     "numpy>=1.26",
@@ -40,8 +41,10 @@ ml = [
     "huggingface_hub>=0.22",
     "transformers>=4.40",
 ]
+slopes = ["torch>=2.2"]  # the experimental slope layer; included in ml
 postgres = ["psycopg[binary]>=3.1"]
 insar = ["asf_search>=8.0", "hyp3_sdk>=7.0"]
+research = ["matplotlib>=3.8", "pandas>=2.0", "torch>=2.2"]  # scripts in research/ and paper/
 dev = ["pytest>=8", "pytest-cov>=5", "ruff>=0.4", "respx>=0.21"]
 
 [project.scripts]
@@ -51,11 +54,10 @@ himsat = "himsat.cli:app"
 include = ["himsat*"]
 
 [tool.setuptools.package-data]
-himsat = ["py.typed", "alerts/prompts/*.txt", "db/migrations/*.ini", "db/migrations/*.py", "db/migrations/versions/*.py"]
+himsat = ["py.typed", "db/migrations/*.py", "db/migrations/versions/*.py"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-q"
 markers = [
     "network: test needs internet access to STAC catalogs (deselect with -m 'not network')",
     "gpu: test needs a CUDA GPU",

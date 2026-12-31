@@ -15,7 +15,7 @@ ARG EXTRAS="postgres"
 RUN apt-get update && apt-get install -y --no-install-recommends curl tini && rm -rf /var/lib/apt/lists/* \
     && useradd --create-home --uid 10001 himsat
 WORKDIR /app
-COPY pyproject.toml README.md ./
+COPY pyproject.toml README.md LICENSE ./
 COPY himsat/ himsat/
 RUN pip install ".[${EXTRAS}]"
 COPY config/ config/

@@ -11,7 +11,9 @@ from scipy import ndimage
 from himsat.detect import slip as S
 from himsat.geo.grid import Grid
 from himsat.ingest.stac import Acquisition, SceneItem
-from himsat.pipeline import slip as P
+
+pytest.importorskip("torch")  # optional: the [slopes] extra
+from himsat.pipeline import slip as P  # noqa: E402
 
 GRID = Grid.from_lonlat_bbox((85.50, 28.20, 85.524, 28.2215), 10.0)
 END = datetime(2025, 8, 1, tzinfo=UTC)
