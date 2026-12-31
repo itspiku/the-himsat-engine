@@ -19,7 +19,7 @@ from sqlalchemy import select
 
 from himsat.config import get_aoi, get_settings
 from himsat.db.models import Alert, ChangeEvent, Observation, RiskAssessment, Scene, Site
-from himsat.db.session import session_scope
+from himsat.db.session import init_db, session_scope
 from himsat.geo.geometry import from_geojson
 from himsat.pipeline.monitor import CycleOptions, run_cycle
 from himsat.risk.model import load_risk_config
@@ -73,12 +73,15 @@ def save_report(d: Path, report: dict) -> Path:
 
 
 def reassess(aoi_id: str, db_url: str, *, hindcast: bool = True, data_latency: timedelta = timedelta(hours=6),
-             guard_dispatched: bool = False, progress=None) -> dict:
+             guard_dispatched: bool = False, simulate: bool | None = None, progress=None) -> dict:
     """Re-run the risk model and alert policy over stored observations, without reprocessing imagery.
 
     Use this after changing ``config/risk.yaml`` or the feature logic. Assessments and alerts are
     rebuilt in time order, exactly as they would have been issued. Only safe for hindcast/scratch
     databases (``hindcast=True``) or before any alert has been dispatched.
+
+    ``simulate``: mark every alert as sent, as hindcasts do. **Never on the live database**: a danger marked as sent there
+    would be shown to nobody.
     """
     from sqlalchemy import delete, update
 
@@ -87,12 +90,14 @@ def reassess(aoi_id: str, db_url: str, *, hindcast: bool = True, data_latency: t
     from himsat.pipeline.assess import Assessor
     from himsat.pipeline.context import AOIContext
 
+    init_db(db_url)  # it may come from an older version
     settings = get_settings()
     if hindcast:
         settings = settings.model_copy(update={"dispatch_enabled": False})
     cfg = get_aoi(aoi_id)
     ctx = AOIContext(cfg, settings)
-    assessor = Assessor(ctx, settings, LLMClient.from_settings(settings), dispatch=not hindcast, simulate=hindcast)
+    assessor = Assessor(ctx, settings, LLMClient.from_settings(settings), dispatch=not hindcast,
+                        simulate=hindcast if simulate is None else simulate)
     with session_scope(db_url) as s:
         if (guard_dispatched or not hindcast) and s.scalar(
                 select(Alert.id).where(Alert.status == "dispatched").limit(1)):
@@ -264,9 +269,10 @@ def summarize(sites: list[dict], alerts: list[dict], events: list[dict], event_t
     if event_time is None:
         return {"alerts": len(alerts)}
     near = {s["code"] for s in sites if s["distance_to_event_km"] is not None and s["distance_to_event_km"] <= source_km}
+    # an update repeats or renews a warning that is already counted; near the source it still counts as a warning
     pre = [a for a in alerts if a["pre_event"] and a["kind"] != "all_clear"]
     at_source = [a for a in pre if a["site"] in near and a["lead_time_h"] <= warning_days * 24]
-    elsewhere = [a for a in pre if a not in at_source]
+    elsewhere = [a for a in pre if a not in at_source and a["kind"] == "alert"]
     first = min(at_source, key=lambda a: a["available_at"]) if at_source else None
     src_levels = [s["max_pre_event"]["level"] for s in sites if s["code"] in near and s["max_pre_event"]]
     rank = {"low": 0, "medium": 1, "high": 2}
@@ -277,6 +283,7 @@ def summarize(sites: list[dict], alerts: list[dict], events: list[dict], event_t
         "first_warning_level": first["level"] if first else None,
         "max_pre_event_level_near_source": max(src_levels, key=lambda lv: rank.get(lv, -1)) if src_levels else None,
         "pre_event_alerts_elsewhere": len(elsewhere),
+        "pre_event_updates_elsewhere": sum(a not in at_source and a["kind"] == "update" for a in pre),
         "pre_event_alerts_elsewhere_by_level": {lv: sum(a["level"] == lv for a in elsewhere) for lv in ("medium", "high")},
         "post_event_detection_h": detections[0]["hours"] if detections else None,
         "post_event_detections": detections,
