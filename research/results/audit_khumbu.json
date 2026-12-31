@@ -1,0 +1,232 @@
+[
+ {
+  "rule": "network maximum",
+  "budget": 0.5,
+  "alarm_passes": 2,
+  "episodes": 17,
+  "passes_per_year": 1.0,
+  "ci": [
+   0.12,
+   3.61
+  ],
+  "episodes_per_year": 8.49,
+  "ci_60_day_blocks": [
+   0.0,
+   2.5
+  ],
+  "alarm_passes_by_year": {
+   "2024": 0,
+   "2025": 2
+  }
+ },
+ {
+  "rule": "own-history SR",
+  "budget": 0.5,
+  "alarm_passes": 1,
+  "episodes": 1,
+  "passes_per_year": 0.5,
+  "ci": [
+   0.01,
+   2.78
+  ],
+  "episodes_per_year": 0.5
+ },
+ {
+  "rule": "network maximum",
+  "budget": 1,
+  "alarm_passes": 4,
+  "episodes": 20,
+  "passes_per_year": 2.0,
+  "ci": [
+   0.54,
+   5.12
+  ],
+  "episodes_per_year": 9.99,
+  "ci_60_day_blocks": [
+   0.0,
+   4.5
+  ],
+  "alarm_passes_by_year": {
+   "2024": 1,
+   "2025": 3
+  }
+ },
+ {
+  "rule": "own-history SR",
+  "budget": 1,
+  "alarm_passes": 1,
+  "episodes": 1,
+  "passes_per_year": 0.5,
+  "ci": [
+   0.01,
+   2.78
+  ],
+  "episodes_per_year": 0.5
+ },
+ {
+  "rule": "network maximum",
+  "budget": 2,
+  "alarm_passes": 7,
+  "episodes": 24,
+  "passes_per_year": 3.5,
+  "ci": [
+   1.41,
+   7.21
+  ],
+  "episodes_per_year": 11.99,
+  "ci_60_day_blocks": [
+   0.0,
+   7.51
+  ],
+  "alarm_passes_by_year": {
+   "2024": 1,
+   "2025": 6
+  }
+ },
+ {
+  "rule": "own-history SR",
+  "budget": 2,
+  "alarm_passes": 1,
+  "episodes": 1,
+  "passes_per_year": 0.5,
+  "ci": [
+   0.01,
+   2.78
+  ],
+  "episodes_per_year": 0.5
+ },
+ {
+  "rule": "network maximum",
+  "budget": 5,
+  "alarm_passes": 19,
+  "episodes": 41,
+  "passes_per_year": 9.49,
+  "ci": [
+   5.72,
+   14.83
+  ],
+  "episodes_per_year": 20.49,
+  "ci_60_day_blocks": [
+   4.0,
+   15.49
+  ],
+  "alarm_passes_by_year": {
+   "2024": 7,
+   "2025": 12
+  }
+ },
+ {
+  "rule": "own-history SR",
+  "budget": 5,
+  "alarm_passes": 6,
+  "episodes": 7,
+  "passes_per_year": 3.0,
+  "ci": [
+   1.1,
+   6.53
+  ],
+  "episodes_per_year": 3.5
+ },
+ {
+  "rule": "network maximum",
+  "budget": 10,
+  "alarm_passes": 27,
+  "episodes": 58,
+  "passes_per_year": 13.49,
+  "ci": [
+   8.89,
+   19.63
+  ],
+  "episodes_per_year": 28.98,
+  "ci_60_day_blocks": [
+   6.0,
+   21.49
+  ],
+  "alarm_passes_by_year": {
+   "2024": 11,
+   "2025": 16
+  }
+ },
+ {
+  "rule": "own-history SR",
+  "budget": 10,
+  "alarm_passes": 14,
+  "episodes": 17,
+  "passes_per_year": 7.0,
+  "ci": [
+   3.82,
+   11.74
+  ],
+  "episodes_per_year": 8.49
+ },
+ {
+  "rule": "network maximum",
+  "budget": 20,
+  "alarm_passes": 42,
+  "episodes": 87,
+  "passes_per_year": 20.99,
+  "ci": [
+   15.12,
+   28.37
+  ],
+  "episodes_per_year": 43.47,
+  "ci_60_day_blocks": [
+   11.99,
+   29.98
+  ],
+  "alarm_passes_by_year": {
+   "2024": 17,
+   "2025": 25
+  }
+ },
+ {
+  "rule": "own-history SR",
+  "budget": 20,
+  "alarm_passes": 25,
+  "episodes": 26,
+  "passes_per_year": 12.49,
+  "ci": [
+   8.08,
+   18.44
+  ],
+  "episodes_per_year": 12.99
+ },
+ {
+  "rule": "network maximum",
+  "budget": 40,
+  "alarm_passes": 77,
+  "episodes": 158,
+  "passes_per_year": 38.47,
+  "ci": [
+   30.36,
+   48.09
+  ],
+  "episodes_per_year": 78.95,
+  "ci_60_day_blocks": [
+   25.48,
+   50.47
+  ],
+  "alarm_passes_by_year": {
+   "2024": 33,
+   "2025": 44
+  }
+ },
+ {
+  "rule": "own-history SR",
+  "budget": 40,
+  "alarm_passes": 40,
+  "episodes": 42,
+  "passes_per_year": 19.99,
+  "ci": [
+   14.28,
+   27.22
+  ],
+  "episodes_per_year": 20.99
+ },
+ {
+  "rule": "z >= 3",
+  "budget": null,
+  "slope_passes_per_year": 2283,
+  "share_of_passes": 0.982
+ }
+]

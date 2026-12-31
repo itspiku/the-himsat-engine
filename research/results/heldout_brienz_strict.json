@@ -1,0 +1,60 @@
+{
+ "event": "brienz",
+ "mode": "strict",
+ "measure": "slip",
+ "usable_since": {
+  "R015": "2022-08-01",
+  "R066": "2022-08-01",
+  "R168": "2022-08-01"
+ },
+ "version_changes": {},
+ "evaluable": true,
+ "tracks": [
+  "R015",
+  "R066",
+  "R168"
+ ],
+ "units": 546,
+ "units_near": 25,
+ "passes_last_90_d": 22,
+ "passes_scored_near_source": 22,
+ "budgets": {
+  "5": {
+   "detected": false,
+   "lead_days": null,
+   "threshold_finite": true,
+   "chance": 0.0,
+   "highest_level_near": 2.75,
+   "threshold_at_end": 4.72,
+   "alarm_passes_in_area": 0,
+   "episodes_in_area": 0,
+   "evaluated_years": 0.45
+  },
+  "2": {
+   "detected": false,
+   "lead_days": null,
+   "threshold_finite": false,
+   "chance": 0.0,
+   "highest_level_near": 2.75,
+   "threshold_at_end": Infinity,
+   "alarm_passes_in_area": 0,
+   "episodes_in_area": 0,
+   "evaluated_years": 0.45
+  },
+  "20": {
+   "detected": false,
+   "lead_days": null,
+   "threshold_finite": true,
+   "chance": 0.008,
+   "highest_level_near": 2.75,
+   "threshold_at_end": 4.28,
+   "alarm_passes_in_area": 2,
+   "episodes_in_area": 2,
+   "evaluated_years": 0.45
+  }
+ },
+ "share_of_slopes_above_source": {
+  "median": 0.04,
+  "last": 0.004
+ }
+}

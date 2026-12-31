@@ -1,0 +1,11 @@
+{
+ "event": "rasuwa",
+ "mode": "strict",
+ "measure": "slip",
+ "usable_since": {
+  "R019": null,
+  "R085": null,
+  "R121": null
+ },
+ "evaluable": false
+}

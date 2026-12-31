@@ -1,0 +1,66 @@
+{
+ "event": "blatten",
+ "mode": "levelled",
+ "measure": "slip",
+ "usable_since": "2022-08-01",
+ "version_changes": {
+  "R015": [],
+  "R066": [],
+  "R088": [
+   "2025-04-22"
+  ],
+  "R139": [
+   "2024-06-12"
+  ]
+ },
+ "evaluable": true,
+ "tracks": [
+  "R015",
+  "R066",
+  "R088",
+  "R139"
+ ],
+ "units": 1351,
+ "units_near": 35,
+ "passes_last_90_d": 39,
+ "passes_scored_near_source": 28,
+ "budgets": {
+  "5": {
+   "detected": false,
+   "lead_days": null,
+   "threshold_finite": true,
+   "chance": 0.005,
+   "highest_level_near": 2.94,
+   "threshold_at_end": 5.42,
+   "alarm_passes_in_area": 2,
+   "episodes_in_area": 1,
+   "evaluated_years": 0.41
+  },
+  "2": {
+   "detected": false,
+   "lead_days": null,
+   "threshold_finite": true,
+   "chance": 0.0,
+   "highest_level_near": 2.94,
+   "threshold_at_end": 6.34,
+   "alarm_passes_in_area": 0,
+   "episodes_in_area": 0,
+   "evaluated_years": 0.41
+  },
+  "20": {
+   "detected": false,
+   "lead_days": null,
+   "threshold_finite": true,
+   "chance": 0.095,
+   "highest_level_near": 2.94,
+   "threshold_at_end": 4.6,
+   "alarm_passes_in_area": 10,
+   "episodes_in_area": 3,
+   "evaluated_years": 0.41
+  }
+ },
+ "share_of_slopes_above_source": {
+  "median": 0.068,
+  "last": 0.036
+ }
+}

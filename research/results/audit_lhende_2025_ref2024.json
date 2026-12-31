@@ -1,0 +1,78 @@
+[
+ {
+  "rule": "network maximum",
+  "budget": 2,
+  "alarm_passes": 7,
+  "episodes": 8,
+  "passes_per_year": 7.0,
+  "ci": [
+   2.82,
+   14.43
+  ],
+  "episodes_per_year": 8.01,
+  "ci_60_day_blocks": [
+   2.0,
+   13.01
+  ],
+  "alarm_passes_by_year": {
+   "2025": 7
+  }
+ },
+ {
+  "rule": "network maximum",
+  "budget": 5,
+  "alarm_passes": 11,
+  "episodes": 18,
+  "passes_per_year": 11.01,
+  "ci": [
+   5.49,
+   19.7
+  ],
+  "episodes_per_year": 18.01,
+  "ci_60_day_blocks": [
+   4.0,
+   18.04
+  ],
+  "alarm_passes_by_year": {
+   "2025": 11
+  }
+ },
+ {
+  "rule": "network maximum",
+  "budget": 10,
+  "alarm_passes": 22,
+  "episodes": 30,
+  "passes_per_year": 22.02,
+  "ci": [
+   13.8,
+   33.33
+  ],
+  "episodes_per_year": 30.02,
+  "ci_60_day_blocks": [
+   10.01,
+   35.02
+  ],
+  "alarm_passes_by_year": {
+   "2025": 22
+  }
+ },
+ {
+  "rule": "network maximum",
+  "budget": 20,
+  "alarm_passes": 28,
+  "episodes": 50,
+  "passes_per_year": 28.02,
+  "ci": [
+   18.62,
+   40.5
+  ],
+  "episodes_per_year": 50.03,
+  "ci_60_day_blocks": [
+   13.01,
+   44.03
+  ],
+  "alarm_passes_by_year": {
+   "2025": 28
+  }
+ }
+]
