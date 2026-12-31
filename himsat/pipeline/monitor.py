@@ -29,7 +29,7 @@ from himsat.alerts.llm import LLMClient
 from himsat.alerts.service import send_due
 from himsat.config import AOIConfig, Settings, get_aoi, get_settings
 from himsat.db.models import PipelineRun, Scene, Site, utcnow
-from himsat.db.session import init_db, session_scope
+from himsat.db.session import init_db, lock_area, session_scope
 from himsat.detect.segmentation import get_segmenter
 from himsat.geo.geometry import rasterize
 from himsat.ingest.stac import Acquisition, group_acquisitions
@@ -290,6 +290,10 @@ def _run_cycle(aoi_id: str, opts: CycleOptions | None, db_url: str | None, setti
         ctx.discard_composites()  # left over from a failed attempt
         with session_scope(db_url) as session:
             touched: set[int] = set()
+            lock_area(session, cfg.id)
+            other = session.scalars(select(Scene).where(Scene.aoi_id == cfg.id, Scene.sensor == acq.sensor, Scene.key == acq.key)).one()
+            if other.status in ("processed", "skipped"):  # by a second process, since our list was made
+                return dict(other.stats or {})
             if acq.sensor == "S2":
                 stats = process_s2(session, ctx, acq, segmenter, named, touched)
             else:

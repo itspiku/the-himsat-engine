@@ -329,7 +329,7 @@ def test_a_dead_sms_gateway_does_not_lose_the_alert(synthetic, monkeypatch):
     _live_run(monkeypatch, aoi, settings, 6, start=T0 - timedelta(days=1), dispatch=False)
     with respx.mock:
         hook = respx.post("https://hook.example.org/").mock(return_value=httpx.Response(200))
-        respx.post("https://sms.example.org/").mock(side_effect=httpx.ReadTimeout("slow"))
+        respx.post("https://sms.example.org/").mock(side_effect=httpx.ConnectError("down"))
         res = _live_run(monkeypatch, aoi, settings, 35.2)
         assert res.scenes_failed == 0 and res.alerts
     sent = hook.call_count

@@ -58,6 +58,7 @@ class SubscriberOut(SubscriberIn):
 
 class ApproveIn(BaseModel):
     user: str = Field(min_length=2, max_length=100, description="duty officer approving the alert")
+    old_evidence: bool = Field(False, description="send an alert that has run out all the same; it then counts from today")
 
 
 class RunIn(BaseModel):

@@ -562,10 +562,15 @@ formula with what it tests. The new test solves terrain correction from range an
 
 ## Next steps (current)
 
-1. **Filter the archive's position changes** (finding 13). Choose the rule and its limit on Khumbu and the Alps, 2022 – 2025,
-   freeze it, and only then apply it to Rasuwa 2026.
-2. **Prospective test.** Set `HIMSAT_SLOPES_ENABLED=true` and run `himsat slopes update rasuwa-lhende` once. From then on
+Direction since 31 December 2026: HimSat ranks sites and reports what changed after an event. It does not predict failures.
+No more tuning of the 24-day motion rule, no new alert channels, no automatic public alerts.
+
+1. **New lakes behind blocked rivers, by radar: failed.** Protocol 4 (branch `new-lakes`) found 0 of 10 known lakes, so the detector stays out of the
+   monitoring. A next attempt needs images placed correctly on the terrain (finding 15) and new known lakes for its test.
+2. **The filter for position changes (protocol 3)** is judged once by its own rule. The result is recorded; the replay is not repeated for it.
+3. **Benchmark:** known events flagged, days of delay, false reports per area and year (`docs/BENCHMARK.md`, branch `new-lakes`).
+4. **Prospective test** of the slope layer. Set `HIMSAT_SLOPES_ENABLED=true` and run `himsat slopes update rasuwa-lhende` once. From then on
    every pass is appended to `slopes/passes.jsonl`, with its alarms or without any. Do not change the rule. Score it after
    one year: alarm passes against the budget of 5, and alarms against reported slope failures.
-3. More sensitive data: InSAR needs a free NASA Earthdata login, which only the owner can create.
-4. A person has to check the paper and add authors before it is submitted anywhere.
+5. Radar interferometry over months. It needs a free NASA Earthdata login, which only the owner can create.
+6. A person has to check the paper and add authors before it is submitted anywhere.

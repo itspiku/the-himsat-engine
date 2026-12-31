@@ -1,13 +1,17 @@
 # HimSat Engine
 
-**Open-source satellite early warning for Himalayan glacier, glacial-lake and ice/rock-slope hazards.**
+**Open-source satellite monitoring of Himalayan glaciers, glacial lakes and steep slopes: which places deserve a closer look, and what changed after a collapse.**
 
 HimSat monitors mapped glaciers (≥ 0.5 km²), glacial lakes (≥ 0.005 km²) and steep high slopes in a catchment. It uses free
 Copernicus **Sentinel-1 radar**, which sees through monsoon cloud, and **Sentinel-2 optical**
 imagery. It maps lakes, measures how fast ice and rock move, detects fresh avalanche and landslide
-scars, traces the downstream flood path to every settlement and hydropower plant, and issues
-bilingual **Nepali/English** warnings with arrival-time estimates by SMS, e-mail, signed webhooks
-and the **CAP 1.2** standard feed.
+scars, traces the downstream flood path to every settlement and hydropower plant, and drafts
+bilingual **Nepali/English** alerts with arrival-time estimates. After an officer has approved one, it goes
+out by SMS, e-mail, signed webhooks and the **CAP 1.2** standard feed.
+
+**What it is for:** ranking hundreds of sites by hazard and by who lives below them, and showing changes in the
+days after an event. **What it is not:** a prediction of when a slope will fail, or a replacement for sensors
+and sirens in the valley. Radar passes are days apart, and floods from a collapse arrive within hours.
 
 It was built in response to the 26 August 2026 Lhende Khola rock-ice avalanche and debris flood
 (Rasuwa–Trishuli corridor). HimSat makes *looking* at the upstream ice automatic, cheap and transboundary.

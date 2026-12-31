@@ -19,7 +19,7 @@ from himsat import __version__
 from himsat.config import get_settings, load_aois
 from himsat.util import parse_date, setup_logging
 
-app = typer.Typer(help="HimSat Engine — satellite early warning for glacier & glacial-lake hazards",
+app = typer.Typer(help="HimSat Engine — satellite monitoring of glaciers, glacial lakes and steep slopes",
                   no_args_is_help=True, pretty_exceptions_show_locals=False)
 db_app = typer.Typer(help="Database", no_args_is_help=True)
 aoi_app = typer.Typer(help="Areas of interest", no_args_is_help=True)
@@ -177,7 +177,7 @@ def reassess(aoi_id: str, hindcast_name: str = typer.Option(None, "--hindcast", 
     if not hindcast_name:
         # live database: allowed only while nothing has been sent (e.g. after a --backfill)
         try:
-            res = _reassess(aoi_id, get_settings().database_url, hindcast=True, guard_dispatched=True,
+            res = _reassess(aoi_id, get_settings().database_url, hindcast=True, simulate=False, guard_dispatched=True,
                             progress=lambda m: None)
         except RuntimeError as e:
             raise typer.BadParameter(str(e)) from e
@@ -258,7 +258,7 @@ def alert_preview(site_kind: str = "slope", level: str = "high") -> None:
 def alerts_list(status: str = typer.Option(None), limit: int = 20) -> None:
     from sqlalchemy import select
 
-    from himsat.db.models import Alert, Site
+    from himsat.db.models import Alert, Site, utcnow
     from himsat.db.session import session_scope
 
     with session_scope() as s:
@@ -267,7 +267,9 @@ def alerts_list(status: str = typer.Option(None), limit: int = 20) -> None:
             q = q.where(Alert.status == status)
         t = Table("id", "created", "site", "level", "kind", "status", "generator")
         for a, site in s.execute(q):
-            t.add_row(str(a.id), f"{a.created_at:%Y-%m-%d %H:%M}", site.code, a.level, a.kind, a.status, a.generator)
+            t.add_row(str(a.id), f"{a.created_at:%Y-%m-%d %H:%M}", site.code, a.level, a.kind,
+                      a.status + (" (ran out)" if a.status == "pending_review" and a.expires_at and a.expires_at < utcnow() else ""),
+                      a.generator)
     console.print(t)
 
 
@@ -286,13 +288,20 @@ def alerts_show(alert_id: int) -> None:
 
 
 @alerts_app.command("approve")
-def alerts_approve(alert_id: int, user: str = typer.Option(..., help="approving duty officer")) -> None:
+def alerts_approve(alert_id: int, user: str = typer.Option(..., help="approving duty officer"),
+                   old_evidence: bool = typer.Option(False, "--old-evidence", help="send it although it has run out")) -> None:
     from himsat.alerts.service import approve_alert
     from himsat.db.models import Alert
     from himsat.db.session import session_scope
 
     with session_scope() as s:
-        stats = approve_alert(s, s.get(Alert, alert_id), user)
+        a = s.get(Alert, alert_id)
+        if a is None:
+            raise typer.BadParameter(f"there is no alert {alert_id}")
+        try:
+            stats = approve_alert(s, a, user, old_evidence=old_evidence)
+        except ValueError as e:
+            raise typer.BadParameter(str(e)) from e
     console.print(stats)
 
 

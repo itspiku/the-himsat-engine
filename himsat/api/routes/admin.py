@@ -7,9 +7,10 @@ import threading
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy import select
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
-from himsat.alerts.service import approve_alert, cancel_alert, dispatch_alert
+from himsat.alerts.service import approve_alert, cancel_alert, redispatch_alert
 from himsat.api.deps import get_db, get_settings_dep, require_admin
 from himsat.api.routes.public import _alert_out
 from himsat.api.schemas import AlertOut, ApproveIn, RunIn, SubscriberIn, SubscriberOut
@@ -40,9 +41,12 @@ def _alert(db: Session, alert_id: int) -> Alert:
 def approve(alert_id: int, body: ApproveIn, db: Session = Depends(get_db),
             settings: Settings = Depends(get_settings_dep), who: str = Depends(require_admin)) -> dict:
     try:
-        return approve_alert(db, _alert(db, alert_id), f"{body.user} ({who})", settings)
+        return approve_alert(db, _alert(db, alert_id), f"{body.user} ({who})", settings, old_evidence=body.old_evidence)
     except ValueError as e:
         raise HTTPException(409, str(e)) from e
+    except OperationalError as e:  # SQLite while a scene is processed
+        raise HTTPException(503, "The database is busy. If the alert is still in the queue, approve it again in a few minutes; "
+                                 "otherwise it is sent by itself.") from e
 
 
 @router.post("/alerts/{alert_id}/cancel")
@@ -54,7 +58,7 @@ def cancel(alert_id: int, body: ApproveIn, db: Session = Depends(get_db), who: s
 @router.post("/alerts/{alert_id}/redispatch")
 def redispatch(alert_id: int, db: Session = Depends(get_db), settings: Settings = Depends(get_settings_dep)) -> dict:
     try:
-        return dispatch_alert(db, _alert(db, alert_id), settings)
+        return redispatch_alert(db, _alert(db, alert_id), settings)
     except ValueError as e:
         raise HTTPException(409, str(e)) from e
 

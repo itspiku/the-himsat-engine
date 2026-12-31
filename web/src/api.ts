@@ -196,8 +196,8 @@ export const api = {
   hindcast: (name: string) => req<HindcastReport>(`/api/hindcasts/${encodeURIComponent(name)}`),
   admin: {
     queue: (key: string) => req<Alert[]>(`/api/admin/alerts`, { key }),
-    approve: (key: string, id: number, user: string) =>
-      req<Record<string, number>>(`/api/admin/alerts/${id}/approve`, { method: "POST", key, body: JSON.stringify({ user }) }),
+    approve: (key: string, id: number, user: string, oldEvidence = false) =>
+      req<Record<string, number>>(`/api/admin/alerts/${id}/approve`, { method: "POST", key, body: JSON.stringify({ user, old_evidence: oldEvidence }) }),
     cancel: (key: string, id: number, user: string) =>
       req<unknown>(`/api/admin/alerts/${id}/cancel`, { method: "POST", key, body: JSON.stringify({ user }) }),
     subscribers: (key: string) => req<Record<string, unknown>[]>(`/api/admin/subscribers`, { key }),
