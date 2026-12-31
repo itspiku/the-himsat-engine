@@ -158,11 +158,11 @@ def test_monitoring_cycle_end_to_end(synthetic):
         assert alerts[0].status == "pending_review"  # hindcast: never dispatched
 
 
-def test_velocity_never_pairs_two_satellites():
+def test_velocity_never_pairs_two_satellites_or_two_slice_cuts():
     from datetime import UTC, datetime, timedelta
 
-    from himsat.ingest.stac import Acquisition
-    from himsat.pipeline.s1 import find_references, same_satellite
+    from himsat.ingest.stac import Acquisition, SceneItem
+    from himsat.pipeline.s1 import find_references, same_geometry
 
     def acq(day, sat, orbit=85):
         t = datetime(2026, 1, 1, tzinfo=UTC) + timedelta(days=day)
@@ -171,8 +171,21 @@ def test_velocity_never_pairs_two_satellites():
     past = [acq(d, "S1A") for d in (0, 12, 24, 36)] + [acq(d, "S1D") for d in (18, 30, 42)] + [acq(40, "S1A", 19)]
     refs = find_references(acq(48, "S1A"), past, max_days=48)
     assert [r.key for r in refs] == ["S1D_42_85", "S1A_36_85", "S1A_24_85", "S1A_12_85"]
-    assert sum(same_satellite(r, acq(48, "S1A")) for r in refs) == 3
+    assert sum(same_geometry(r, acq(48, "S1A")) for r in refs) == 3
     # one satellite only: the same references as ever, none twice
     assert [r.key for r in find_references(acq(48, "S1A"), past[:4], 48)] == ["S1A_36_85", "S1A_24_85", "S1A_12_85"]
     # a new satellite has nothing to measure speed against yet, but change detection still works
     assert [r.key for r in find_references(acq(48, "S1C"), past, 48)] == ["S1D_42_85"]
+
+    def cut(day, lat, sat="S1A", slices=2):
+        a = acq(day, sat)
+        a.items = [SceneItem(id=f"{day}_{k}", collection="c", sensor="S1", datetime=a.datetime, platform=sat, assets={},
+                             properties={"_footprint": {"type": "Polygon", "coordinates": [[
+                                 [84, y - .75], [87, y - .75], [87, y + .75], [84, y + .75], [84, y - .75]]]}})
+                   for k in range(slices) for y in [lat + 1.5 * k]]
+        return a
+
+    assert same_geometry(cut(0, 28.0), cut(12, 28.02))
+    assert not same_geometry(cut(0, 28.0), cut(12, 28.15))  # 17 km, as at Lhende on 5 May 2026
+    assert same_geometry(cut(0, 28.0), cut(12, 29.5, slices=1))  # one of the two slices is missing
+    assert not same_geometry(cut(0, 28.0), cut(12, 28.0, "S1D"))

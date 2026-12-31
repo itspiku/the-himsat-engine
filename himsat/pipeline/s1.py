@@ -13,7 +13,7 @@ from datetime import datetime, timedelta
 
 import numpy as np
 from scipy import ndimage
-from shapely.geometry import MultiPoint
+from shapely.geometry import MultiPoint, shape
 from skimage import measure
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -51,6 +51,7 @@ ATTACH_MIN_CONF = 0.7
 LANDSLIDE_MIN_AREA = 250_000.0  # m²
 LANDSLIDE_MIN_CONF = 0.75
 LANDSLIDE_MIN_RELIEF = 300.0
+MAX_SLICE_SHIFT_KM = 5.0  # archive slices further apart than this are a different cut
 
 
 def find_references(acq: Acquisition, history: list[Acquisition], max_days: int, max_refs: int = 3
@@ -61,22 +62,34 @@ def find_references(acq: Acquisition, history: list[Acquisition], max_days: int,
     velocity noise scales with 1/Δt, so slow creep becomes measurable.
 
     The references are the newest image of any satellite (for backscatter change) and the ``max_refs``
-    newest ones of the *same* satellite (for velocity, see :func:`same_satellite`).
+    newest ones with the same satellite and slices (for velocity, see :func:`same_geometry`).
     """
     cands = [a for a in history if a.relative_orbit == acq.relative_orbit and a.datetime < acq.datetime
              and timedelta(days=5) <= (acq.datetime - a.datetime) <= timedelta(days=max_days)]
     cands.sort(key=lambda a: a.datetime, reverse=True)
-    same = [a for a in cands if same_satellite(a, acq)][:max_refs]
+    same = [a for a in cands if same_geometry(a, acq)][:max_refs]
     return cands[:1] + [a for a in same if a is not cands[0]]
 
 
-def same_satellite(a: Acquisition, b: Acquisition) -> bool:
-    """Images of Sentinel-1A, 1C and 1D sit up to metres apart on steep slopes in the open archive.
+def _slice_centres(a: Acquisition) -> list[float]:
+    """Latitude (km) of the centre of every archive slice of a pass."""
+    return [shape(i.properties["_footprint"]).centroid.y * 111.2 for i in a.items if i.properties.get("_footprint")]
 
-    The offset differs from slope to slope, so the stable-ground correction cannot remove it and every mixed
-    pair shows the same false motion (docs/RESEARCH_LOG.md, finding 11). Velocity never mixes satellites.
+
+def same_geometry(a: Acquisition, b: Acquisition) -> bool:
+    """Same satellite and the same cutting of the orbit into slices.
+
+    In the open archive, steep slopes sit metres apart between images that differ in either. The offset is
+    different for every slope, so the stable-ground correction cannot remove it, and every such pair shows the
+    same false motion (docs/RESEARCH_LOG.md, finding 11). Velocity is never measured across a difference.
     """
-    return a.platform == b.platform
+    if a.platform != b.platform:
+        return False
+    x, y = _slice_centres(a), _slice_centres(b)
+    if not x or not y:
+        return True  # no footprints in the catalogue: nothing to compare
+    few, many = sorted((x, y), key=len)
+    return all(min(abs(p - q) for q in many) <= MAX_SLICE_SHIFT_KM for p in few)
 
 
 def process_s1(session: Session, ctx: AOIContext, acq: Acquisition, refs: list[Acquisition],
@@ -118,13 +131,13 @@ def process_s1(session: Session, ctx: AOIContext, acq: Acquisition, refs: list[A
             continue
         # --- velocity: every reference on this orbit ---------------------------------------
         pre = None
-        shortest = next((k for k, rf in enumerate(refs) if same_satellite(rf, acq)), None)
+        shortest = next((k for k, rf in enumerate(refs) if same_geometry(rf, acq)), None)
         for k, (rf, p_img) in enumerate(zip(refs, ref_imgs, strict=True)):
             if p_img is None:
                 continue
             if k == 0:
                 pre = p_img
-            if st.watch.any() and same_satellite(rf, acq):
+            if st.watch.any() and same_geometry(rf, acq):
                 _velocity_pair(session, ctx, tile, st, p_img, sec, rf, acq, named_places, touched, stats,
                                updated_cells, fast_hotspots=(k == shortest))
         if pre is None:
