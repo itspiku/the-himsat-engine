@@ -103,7 +103,8 @@ def events() -> None:
             lv = z["level"][:, z["near"]].max(1)
             ok = k & np.isfinite(lv)
             ax.plot(d[k], z["thr5"][k], color=SOFT, linewidth=1.2, dashes=(5, 3))
-            ax.plot(d[ok], np.maximum(lv[ok], 0), color=colour, linewidth=1.6)
+            for part in np.split(np.flatnonzero(ok), np.flatnonzero(np.diff(d[ok]) >= 20) + 1):  # no line across a gap
+                ax.plot(d[part], np.maximum(lv[part], 0), color=colour, linewidth=1.6)
             hit = ok & (lv > z["thr5"]) & (d >= -90)
             ax.scatter(d[hit], lv[hit], s=30, color=colour, edgecolor="white", linewidth=0.8, zorder=4, clip_on=False)
             ax.set_ylim(0, 16)

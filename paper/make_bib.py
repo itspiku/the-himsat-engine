@@ -21,7 +21,15 @@ DOIS = {
     "kahn2026": "10.48550/arXiv.2608.12422", "planetary2022": "10.5281/zenodo.7261897", "gilbert2018": "10.5194/tc-12-2883-2018",
     "kaab2023sedongpu": "10.5194/tc-17-2533-2023", "maghsoudi2022": "10.1016/j.rse.2022.113022", "icimod2026": "10.53055/ICIMOD.1150", "sah2026": "10.31223/x59n5n", "sah2026limits": "10.31223/X5KZ3G",
     "nichols2002": "10.1002/hbm.1058", "esfahani2026": "10.1029/2025GL121175",
+    "wang2026": "10.1007/s10346-026-02842-6", "szczodrak2026": "10.3390/rs0004755568", "ming2026": "10.21203/rs.3.rs-11708481/v1",
+    "manconi2024": "10.5194/nhess-24-3833-2024", "sah2026ends": "10.31223/x58j72", "sah2026optical": "10.22541/essoar.15011828/v2",
+    "li2021stacking": "10.1109/JSTARS.2021.3072240", "raspini2018": "10.1038/s41598-018-25369-w",
+    "jacquemart2021": "10.5194/nhess-21-629-2021", "dini2026": "10.5194/nhess-26-863-2026", "lei2022itslive": "10.5194/essd-14-5111-2022",
+    "moretto2021": "10.3390/rs13183735", "manconi2021alias": "10.1016/j.enggeo.2021.106094", "gisinger2021": "10.1109/TGRS.2019.2961248",
+    "lacroix2018": "10.1016/j.rse.2018.03.042",
 }
+
+PREPRINTS = ("10.5194/egusphere", "10.31223/", "10.21203/", "10.22541/")
 
 
 def main() -> None:
@@ -36,6 +44,9 @@ def main() -> None:
             bib = re.sub(r"(pages=\{[^}_]*)_\w+\}", r"\1}", bib)  # "8-13_1" in one registry entry
             bib = re.sub(r"(?i)\b(url|ISSN)=\{[^}]*\},?\s*", "", bib) if "doi=" in bib.lower() else bib
             bib = re.sub(r"\btitle=\{(.*?)\}(?=, \w+=)", r"title={{\1}}", bib, count=1)  # keep names in capitals
+            bib = re.sub(r"title=\{\{.*?\}\}", lambda k: k[0].replace("_", r"\_"), bib, count=1)
+            if doi.startswith(PREPRINTS) and "journal=" not in bib:
+                bib = bib.replace("publisher={", "journal={Preprint, not peer reviewed}, publisher={", 1)
             m = json.loads(urllib.request.urlopen(req, timeout=40).read())
             out.append(re.sub(r"^\s*@(\w+)\{[^,]+,", rf"@\1{{{key},", bib, count=1))
             names = [a.get("family") or a.get("literal", "?") for a in m.get("author", [])]
