@@ -1,0 +1,179 @@
+{
+ "limit": 0.5,
+ "development": {
+  "blatten": {
+   "artificial": {
+    "pairs": 183,
+    "rejected": 83,
+    "q_quartiles": [
+     0.43,
+     0.49,
+     0.57
+    ]
+   },
+   "clean": {
+    "pairs": 522,
+    "rejected": 20,
+    "q_quartiles": [
+     0.25,
+     0.3,
+     0.35
+    ]
+   },
+   "None": {
+    "pairs": 417,
+    "rejected": 69,
+    "q_quartiles": [
+     0.29,
+     0.35,
+     0.44
+    ]
+   }
+  },
+  "scerscen": {
+   "artificial": {
+    "pairs": 341,
+    "rejected": 4,
+    "q_quartiles": [
+     0.15,
+     0.19,
+     0.24
+    ]
+   },
+   "clean": {
+    "pairs": 168,
+    "rejected": 0,
+    "q_quartiles": [
+     0.09,
+     0.11,
+     0.13
+    ]
+   },
+   "None": {
+    "pairs": 411,
+    "rejected": 2,
+    "q_quartiles": [
+     0.11,
+     0.14,
+     0.17
+    ]
+   }
+  },
+  "brienz": {
+   "artificial": {
+    "pairs": 404,
+    "rejected": 295,
+    "q_quartiles": [
+     0.49,
+     0.63,
+     0.88
+    ]
+   },
+   "clean": {
+    "pairs": 327,
+    "rejected": 42,
+    "q_quartiles": [
+     0.35,
+     0.4,
+     0.46
+    ]
+   },
+   "None": {
+    "pairs": 751,
+    "rejected": 246,
+    "q_quartiles": [
+     0.38,
+     0.44,
+     0.53
+    ]
+   }
+  },
+  "chamoli": {
+   "artificial": {
+    "pairs": 239,
+    "rejected": 120,
+    "q_quartiles": [
+     0.41,
+     0.5,
+     0.65
+    ]
+   },
+   "clean": {
+    "pairs": 498,
+    "rejected": 1,
+    "q_quartiles": [
+     0.24,
+     0.29,
+     0.34
+    ]
+   },
+   "None": {
+    "pairs": 177,
+    "rejected": 12,
+    "q_quartiles": [
+     0.27,
+     0.35,
+     0.4
+    ]
+   }
+  },
+  "khumbu": {
+   "artificial": {
+    "pairs": 177,
+    "rejected": 137,
+    "q_quartiles": [
+     0.51,
+     0.57,
+     0.62
+    ]
+   },
+   "clean": {
+    "pairs": 343,
+    "rejected": 1,
+    "q_quartiles": [
+     0.19,
+     0.23,
+     0.26
+    ]
+   },
+   "None": {
+    "pairs": 112,
+    "rejected": 7,
+    "q_quartiles": [
+     0.25,
+     0.29,
+     0.34
+    ]
+   }
+  }
+ },
+ "development_all": {
+  "artificial": {
+   "pairs": 1344,
+   "rejected": 639,
+   "q_quartiles": [
+    0.32,
+    0.49,
+    0.63
+   ]
+  },
+  "clean": {
+   "pairs": 1858,
+   "rejected": 64,
+   "q_quartiles": [
+    0.22,
+    0.28,
+    0.35
+   ]
+  },
+  "None": {
+   "pairs": 1868,
+   "rejected": 336,
+   "q_quartiles": [
+    0.23,
+    0.36,
+    0.45
+   ]
+  }
+ }
+}

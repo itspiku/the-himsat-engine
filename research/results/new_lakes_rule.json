@@ -196,5 +196,250 @@
    "reports": 1,
    "per_1000km2_year": 0.17
   }
- ]
+ ],
+ "quiet_test": {
+  "limit_db": 9.0,
+  "reports": 9,
+  "thousand_km2_years": 5.15,
+  "per_1000km2_year": 1.75,
+  "areas": {
+   "khumbu": {
+    "reports": 2,
+    "thousand_km2_years": 1.46
+   },
+   "lhende": {
+    "reports": 5,
+    "thousand_km2_years": 2.48
+   },
+   "blatten": {
+    "reports": 0,
+    "thousand_km2_years": 0.33
+   },
+   "scerscen": {
+    "reports": 0,
+    "thousand_km2_years": 0.24
+   },
+   "brienz": {
+    "reports": 1,
+    "thousand_km2_years": 0.16
+   },
+   "chamoli": {
+    "reports": 1,
+    "thousand_km2_years": 0.47
+   }
+  },
+  "list": [
+   {
+    "area": "khumbu",
+    "time": "2020-06-20T00:11",
+    "orbit": 121,
+    "lake": 2723,
+    "db": 9.63,
+    "area_m2": 140400,
+    "depth_m": 117.0,
+    "dam": [
+     86.9649,
+     27.9297
+    ],
+    "testable": 0.97
+   },
+   {
+    "area": "khumbu",
+    "time": "2021-06-19T12:14",
+    "orbit": 12,
+    "lake": 527,
+    "db": 10.32,
+    "area_m2": 130500,
+    "depth_m": 94.0,
+    "dam": [
+     86.8843,
+     27.9844
+    ],
+    "testable": 1.0
+   },
+   {
+    "area": "lhende",
+    "time": "2019-03-27T00:19",
+    "orbit": 19,
+    "lake": 3956,
+    "db": 14.85,
+    "area_m2": 168300,
+    "depth_m": 117.0,
+    "dam": [
+     85.5115,
+     28.2937
+    ],
+    "testable": 0.61
+   },
+   {
+    "area": "lhende",
+    "time": "2020-03-21T00:19",
+    "orbit": 19,
+    "lake": 3989,
+    "db": 12.64,
+    "area_m2": 95400,
+    "depth_m": 117.0,
+    "dam": [
+     85.5118,
+     28.2929
+    ],
+    "testable": 0.65
+   },
+   {
+    "area": "lhende",
+    "time": "2020-07-17T12:21",
+    "orbit": 85,
+    "lake": 3389,
+    "db": 15.78,
+    "area_m2": 88200,
+    "depth_m": 30.0,
+    "dam": [
+     85.5593,
+     28.3064
+    ],
+    "testable": 0.71
+   },
+   {
+    "area": "lhende",
+    "time": "2020-10-18T00:11",
+    "orbit": 121,
+    "lake": 5027,
+    "db": 20.66,
+    "area_m2": 61200,
+    "depth_m": 19.5,
+    "dam": [
+     85.5995,
+     28.273
+    ],
+    "testable": 0.84
+   },
+   {
+    "area": "lhende",
+    "time": "2020-10-18T00:11",
+    "orbit": 121,
+    "lake": 3970,
+    "db": 12.67,
+    "area_m2": 91800,
+    "depth_m": 19.5,
+    "dam": [
+     85.6347,
+     28.2947
+    ],
+    "testable": 0.69
+   },
+   {
+    "area": "brienz",
+    "time": "2021-10-16T05:27",
+    "orbit": 168,
+    "lake": 1412,
+    "db": 12.05,
+    "area_m2": 45900,
+    "depth_m": 60.0,
+    "dam": [
+     9.6541,
+     46.6586
+    ],
+    "testable": 0.73
+   },
+   {
+    "area": "chamoli",
+    "time": "2018-04-08T12:47",
+    "orbit": 129,
+    "lake": 1996,
+    "db": 11.33,
+    "area_m2": 67500,
+    "depth_m": 75.0,
+    "dam": [
+     79.8243,
+     30.3948
+    ],
+    "testable": 1.0
+   }
+  ]
+ },
+ "known_lakes": {
+  "baige1": {
+   "passes": 1,
+   "tested": 1,
+   "first_tested": "2018-10-10T23:21",
+   "found": false,
+   "best_db_near": null,
+   "elsewhere": 0
+  },
+  "baige2": {
+   "passes": 3,
+   "tested": 3,
+   "first_tested": "2018-11-03T23:21",
+   "found": false,
+   "best_db_near": 2.93,
+   "elsewhere": 0
+  },
+  "sedongpu1": {
+   "passes": 1,
+   "tested": 1,
+   "first_tested": "2018-10-20T23:38",
+   "found": false,
+   "best_db_near": null,
+   "elsewhere": 0
+  },
+  "sedongpu2": {
+   "passes": 1,
+   "tested": 1,
+   "first_tested": "2018-11-01T23:38",
+   "found": false,
+   "best_db_near": null,
+   "elsewhere": 0
+  },
+  "hitardalur": {
+   "passes": 30,
+   "tested": 30,
+   "first_tested": "2018-07-09T07:57",
+   "found": false,
+   "best_db_near": 3.71,
+   "elsewhere": 0
+  },
+  "hapuku": {
+   "passes": 20,
+   "tested": 18,
+   "first_tested": "2016-11-15T07:22",
+   "found": false,
+   "best_db_near": 3.48,
+   "elsewhere": 0
+  },
+  "rishiganga": {
+   "passes": 22,
+   "tested": 22,
+   "first_tested": "2021-02-10T12:39",
+   "found": false,
+   "best_db_near": null,
+   "elsewhere": 0
+  },
+  "chilcotin": {
+   "passes": 2,
+   "tested": 2,
+   "first_tested": "2024-07-30T02:03",
+   "found": false,
+   "best_db_near": 3.48,
+   "elsewhere": 0
+  },
+  "blatten": {
+   "passes": 41,
+   "tested": 41,
+   "first_tested": "2025-05-28T17:22",
+   "found": false,
+   "best_db_near": 5.4,
+   "elsewhere": 0
+  },
+  "mataian": {
+   "passes": 19,
+   "tested": 19,
+   "first_tested": "2025-07-20T10:01",
+   "found": false,
+   "best_db_near": 6.38,
+   "elsewhere": 0
+  }
+ },
+ "lakes_with_a_testable_pass": 10,
+ "found": 0,
+ "verdict": "failed"
 }

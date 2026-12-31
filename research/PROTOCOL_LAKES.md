@@ -70,3 +70,24 @@ pass of the period can be tested. For every lake we give the first pass of the p
 
 The detector goes into the monitoring if at least half of the lakes with a testable pass are found **and** test 1 gives at most two reports per 1,000 km² and year. Reports always
 wait for an officer. If it fails, it is recorded as failed and stays out.
+
+## Result (31 December 2026): failed
+
+Limit 9.0 dB (`results/new_lakes_rule.json`).
+
+| Test | Result | Needed |
+|---|---|---|
+| Quiet years not used for the choice | 9 reports, 1.75 per 1,000 km² and year | at most 2 |
+| Known lakes with a testable pass | **0 of 10 found** | at least 5 |
+
+**The detector stays out of the monitoring.** HimSat still cannot report a new lake by radar.
+
+The best score near the place was 5.4 dB at Blatten, 6.4 dB at Mataian, 2.9 to 3.7 dB at Baige (second), Hítardalur, Hapuku and Chilcotin, and below 2 dB at the other four.
+For the two short Sedongpu lakes the only pass came on the last day of the period, and for the first Baige lake it came within a day of the slide.
+
+Why, looked at only after the verdict and only on the Rasuwa lake (design data, 3.9 dB): to the eye the lake is clear on 28 August. The dark area measures 0.11 km² and is 719 m long,
+close to the 0.11 km² and 770 m in public reports. In the elevation model, however, the same pixels lie between 2,864 and 3,089 m. No lake surface does that, so
+image and terrain do not fit together. The range error of this archive (finding 15 in the log) is about 90 m on this orbit, which is wide compared with the
+valley floor. This is a likely cause, not a tested one.
+
+What a next attempt would need: images placed correctly on the terrain (geocoded from ESA's own products), and **new** known lakes for its test, because these ten have now been seen.
