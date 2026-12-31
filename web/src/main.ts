@@ -449,7 +449,7 @@ function renderHindcast(): void {
     ${r.summary && ev ? `<section class="evaluation"><h3>${t("evaluation")}</h3><ul class="plain">
       <li>${r.summary.warned_before_event ? `✔ <b>${t("warnedYes")}</b>: ${levelBadge(r.summary.first_warning_level ?? "medium")} ${num(r.summary.first_warning_lead_time_h ?? 0, 1)} ${t("hoursBefore")}` : `✖ ${t("warnedNo")}`}</li>
       <li>${t("otherAlerts")}: <b>${num(r.summary.pre_event_alerts_elsewhere)}</b> (${levelBadge("high")} ${num(r.summary.pre_event_alerts_elsewhere_by_level.high)} · ${levelBadge("medium")} ${num(r.summary.pre_event_alerts_elsewhere_by_level.medium)})</li>
-      ${r.summary.post_event_detection_h !== null ? `<li>${t("detectedAfter")}: ${num(r.summary.post_event_detection_h)} ${t("hoursAfter")}</li>` : ""}
+      ${(r.summary.post_event_detections ?? []).map((d) => `<li>${t("detectedAfter")} (${d.sensor === "S1" ? "Sentinel-1" : "Sentinel-2"}): ${num(d.hours)} ${t("hoursAfter")} <span class="muted">(${t("earlierPasses")}: ${num(d.earlier_passes_with_detection)}/${num(d.earlier_passes)})</span></li>`).join("")}
     </ul></section>` : ""}
     <p class="muted">${num(r.scenes.S1)} Sentinel-1 · ${num(r.scenes.S2)} Sentinel-2${ev ? ` · ${t("alerts")} ${t("beforeEvent")}: ${num(before.length)}` : ""}</p>
     <section><h2>${t("alerts")}</h2>
