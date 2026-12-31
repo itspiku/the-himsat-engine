@@ -27,6 +27,19 @@ Quiet data for the choice: Khumbu 2022 – 2025, Lhende 2022 – 2024, Blatten 2
 Every report there counts as false. The limit is the smallest of 2.0, 2.5, 3.0 … dB with **at most one report per 1,000 km² and year** over all
 these areas together. Nothing else is tuned.
 
+## Amendment 1 (31 December 2026, before any test result was opened)
+
+With the first version the limit came out at 10.5 dB (`results/new_lakes_rule_v1_choice.json`), more than the 8.5 dB by which the lower Rasuwa lake had
+darkened. Nobody had looked at the test years or the known lakes at that point; the run of the test years was stopped and their files set aside unread. We looked at the 83 reports above 5 dB in the
+years of the *choice* only. Most lie on glaciers above 5,000 m, and 46 of 83 fall into March to May, when wet snow darkens whole valley floors. So:
+
+- No dam on a mapped glacier (OpenStreetMap outlines), and no lake with more than half of its area on one.
+- The lake must also stand out from the river below the dam and above the lake (150 m to 1.1 km away). The score is the smallest of the
+  three differences. At least one river reach must be visible.
+- Dam heights in steps of 25 % from 10 to 117 m, because the reach above the lake is only known if the level is.
+
+The rule for the limit, the tests and the decision stay the same. There will be no second revision: if this version fails, the detector is recorded as failed.
+
 ## Tests, once each
 
 1. **Quiet data not used for the choice:** Khumbu 2020 – 2021 and 2026, Lhende 2019 – 2021 and January – 25 August 2026, Blatten 2020 – 2021, Piz Scerscen 2020 – 2021, Brienz

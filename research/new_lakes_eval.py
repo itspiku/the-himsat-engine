@@ -19,11 +19,13 @@ import numpy as np
 import rasterio
 
 from himsat.detect.new_lakes import find, possible_lakes
+from himsat.geo.geometry import rasterize
 from himsat.geo.grid import Grid, to_lonlat
 from himsat.ingest.dem import load_dem
 from himsat.ingest.stac import Catalog, group_acquisitions
 
 FLOOR_DB = 2.0
+SCORES = C.DATA / "lakes" / "v2"
 MAX_AGE_DAYS, MIN_REF, MAX_REF = 60, 2, 4
 EVENTS = {  # name: (box, first day, last day of the lake)
     "rasuwa": ((85.42, 28.24, 85.60, 28.38), "2026-08-26", "2026-09-10"),
@@ -38,6 +40,20 @@ EVENTS = {  # name: (box, first day, last day of the lake)
     "blatten": ((7.74, 46.36, 7.92, 46.47), "2025-05-28", "2025-07-27"),
     "mataian": ((121.22, 23.64, 121.38, 23.78), "2025-07-19", "2025-09-23"),
 }
+
+
+def ice_mask(name: str, box, grid: Grid) -> np.ndarray:
+    """Mapped glaciers (OpenStreetMap), kept in the research folder after the first download."""
+    from shapely.geometry import shape
+
+    path = C.DATA / "lakes" / "glaciers" / f"{name}.json"
+    if not path.exists():
+        from himsat.sites.osm import fetch_glaciers
+
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(fetch_glaciers(tuple(box), f"lakes-{name}")))
+    geoms = [shape(f["geometry"]) for f in json.loads(path.read_text())["features"]]
+    return rasterize(geoms, grid) if geoms else np.zeros(grid.shape, bool)
 
 
 def block_db(vv_db: np.ndarray) -> np.ndarray:
@@ -84,11 +100,16 @@ def run(passes: list[tuple[datetime, int, object]], load, lakes, grid: Grid, sta
         return list(ex.map(one, todo))
 
 
+def area_lakes(area: str) -> tuple:
+    meta = json.loads((C.DATA / area / "meta.json").read_text())
+    g10 = Grid(**meta["grid"])
+    grid = Grid(g10.epsg, g10.x0, g10.y0, 30.0, g10.width // 3, g10.height // 3)
+    return possible_lakes(load_dem(grid, Catalog()), 30.0, ice_mask(area, meta["bbox"], grid)), grid
+
+
 def scores(area: str, first: str, last: str) -> None:
     folder = C.DATA / area
-    g10 = Grid(**json.loads((folder / "meta.json").read_text())["grid"])
-    grid = Grid(g10.epsg, g10.x0, g10.y0, 30.0, g10.width // 3, g10.height // 3)
-    lakes = possible_lakes(load_dem(grid, Catalog()), 30.0)
+    lakes, grid = area_lakes(area)
     passes = []
     for f in sorted((folder / "cache").glob("S1_*_VV.tif")):
         m = re.match(r"S1_(S1.)_(\d{8}T\d{4})_R(\d{3})_VV", f.name)
@@ -107,7 +128,7 @@ def scores(area: str, first: str, last: str) -> None:
     rows = run(passes, load, lakes, grid, datetime.fromisoformat(first), datetime.fromisoformat(last))
     km2 = grid.width * grid.height * 0.0009
     out = {"area": area, "from": first, "to": last, "km2": round(km2, 1), "possible_lakes": len(lakes), "passes": rows}
-    path = C.DATA / "lakes" / f"scores_{area}_{first}_{last}.json"
+    path = SCORES / f"scores_{area}_{first}_{last}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(out))
     print(area, first, last, f"{km2:.0f} km²", len(lakes), "possible lakes;", sum(r["tested"] for r in rows), "of", len(rows), "passes tested")
@@ -121,7 +142,7 @@ def event(name: str) -> None:
     cat = Catalog()
     grid = Grid.from_lonlat_bbox(box, 30.0)
     fine = Grid(grid.epsg, grid.x0, grid.y0, 10.0, grid.width * 3, grid.height * 3)
-    lakes = possible_lakes(load_dem(grid, cat), 30.0)
+    lakes = possible_lakes(load_dem(grid, cat), 30.0, ice_mask(name.rstrip("12"), box, grid))
     acqs = sorted(group_acquisitions(cat.search_s1(box, start - timedelta(days=MAX_AGE_DAYS), end)), key=lambda a: a.datetime)
     passes = [(a.datetime.replace(tzinfo=None), a.relative_orbit, a) for a in acqs]
     with ThreadPoolExecutor(8) as ex:
@@ -133,7 +154,7 @@ def event(name: str) -> None:
 
     rows = run(passes, load, lakes, grid, start, end)
     out = {"event": name, "from": first, "to": last, "possible_lakes": len(lakes), "passes": rows}
-    path = C.DATA / "lakes" / f"event_{name}.json"
+    path = SCORES / f"event_{name}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(out))
     print(name, len(lakes), "possible lakes;", sum(r["tested"] for r in rows), "of", len(rows), "passes tested")

@@ -55,7 +55,7 @@ def test_what_is_not_a_lake_is_not_reported(valley):
     r, c = np.mgrid[0:200, 0:121]
     cases = {"nothing": np.zeros(dem.shape, bool), "wet snow everywhere": np.ones(dem.shape, bool),
              "wet snow above a line": dem > 3150, "a patch on the slope": (abs(r - 80) < 12) & (abs(c - 85) < 12),
-             "one side of the valley": c > 60}
+             "one side of the valley": c > 60, "wet snow on the whole valley floor": abs(c - 60) < 8}
     for name, wet in cases.items():
         before, now = _images(dem, wet, rng)
         assert find(lakes, before, now, limit_db=4.0) == [], name
@@ -69,6 +69,14 @@ def test_ground_that_was_dark_before_is_blind_not_dry(valley):
     s, testable = score(lakes, before, now)
     inside = [k for k in range(len(lakes)) if wet.ravel()[lakes.of(k)].all()]
     assert inside and np.isnan(s[inside]).all() and testable[inside].max() < 0.6
+
+
+def test_no_lake_on_a_glacier(valley):
+    dem, _ = valley
+    ice = np.zeros(dem.shape, bool)
+    ice[:120] = True
+    lakes = possible_lakes(dem, RES, ice)
+    assert len(lakes) and (lakes.outlet // dem.shape[1] >= 120).all()
 
 
 def test_flat_ground_and_missing_data_do_not_break_it():

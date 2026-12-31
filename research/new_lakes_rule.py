@@ -1,7 +1,7 @@
 """Protocol 4: choose the limit on quiet years, then judge the quiet test years and the known lakes.
 
     python research/new_lakes_rule.py choose
-    python research/new_lakes_rule.py test --events data/research/kaggle/himsat-lake-events/lakes
+    python research/new_lakes_rule.py test --events data/research/kaggle/himsat-lake-events-v2/lakes
 """
 
 from __future__ import annotations
@@ -9,21 +9,18 @@ from __future__ import annotations
 import argparse
 import json
 from datetime import datetime, timedelta
+from functools import lru_cache
 from pathlib import Path
 
 import common as C
 import numpy as np
-from new_lakes_eval import EVENTS
-
-from himsat.detect.new_lakes import possible_lakes
-from himsat.geo.grid import Grid
-from himsat.ingest.dem import load_dem
-from himsat.ingest.stac import Catalog
+from new_lakes_eval import EVENTS, SCORES, area_lakes
 
 CHOOSE = {"khumbu": range(2022, 2026), "lhende": range(2022, 2025), "blatten": range(2022, 2025), "scerscen": range(2022, 2024),
           "brienz": range(2022, 2023), "chamoli": range(2019, 2021)}
 TEST = {"khumbu": (2020, 2021, 2026), "lhende": (2019, 2020, 2021, 2026), "blatten": (2020, 2021), "scerscen": (2020, 2021),
         "brienz": (2020, 2021), "chamoli": (2018,)}
+shapes = lru_cache(area_lakes)
 LIMITS = np.arange(2.0, 12.01, 0.5)
 MAX_PER_1000KM2_YEAR = {"choose": 1.0, "test": 2.0}
 SAME_REPORT_DAYS = 60
@@ -40,11 +37,8 @@ def period(area: str, year: int) -> tuple[str, str]:
 
 def area_reports(area: str, years, limit: float) -> tuple[list[dict], float]:
     """Reports of an area at this limit, and the time and ground watched (1,000 km² years)."""
-    files = [json.loads((C.DATA / "lakes" / "scores_{}_{}_{}.json".format(area, *period(area, y))).read_text()) for y in years]
-    g10 = Grid(**json.loads((C.DATA / area / "meta.json").read_text())["grid"])
-    grid = Grid(g10.epsg, g10.x0, g10.y0, 30.0, g10.width // 3, g10.height // 3)
-    lakes = None
-    last = np.full(grid.shape, -10_000.0).ravel()
+    files = [json.loads((SCORES / "scores_{}_{}_{}.json".format(area, *period(area, y))).read_text()) for y in years]
+    lakes, last = None, None
     out, exposure = [], 0.0
     for d in files:
         days = [datetime.fromisoformat(p["time"]) for p in d["passes"]]
@@ -54,7 +48,9 @@ def area_reports(area: str, years, limit: float) -> tuple[list[dict], float]:
             for h in p.get("hits", []):
                 if h["db"] < limit:
                     continue
-                lakes = lakes or possible_lakes(load_dem(grid, Catalog()), 30.0)
+                if lakes is None:
+                    lakes = shapes(area)[0]
+                    last = np.full(int(np.prod(lakes.shape)), -10_000.0)
                 cells = lakes.of(h["lake"])
                 if t - last[cells].max() > SAME_REPORT_DAYS:
                     out.append({"area": area, "time": p["time"], "orbit": p["orbit"], **h})
