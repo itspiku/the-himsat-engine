@@ -52,16 +52,7 @@ class LossScene(X.Scene):
 
     def injected(self, share_of, where: np.ndarray, only: np.ndarray | None = None) -> np.ndarray:
         """Scores if ``share_of(days)`` of the ground in ``where`` had turned into something else."""
-        vs = []
-        for tr, cm, quiet, *_ in self.tracks:
-            v = quiet.copy()
-            for t, s in enumerate(share_of(tr.day)):
-                if s:
-                    p = tr.sums[t].copy()
-                    p[where] *= 1.0 - min(s, 1.0)
-                    v[t] = np.where(np.isfinite(quiet[t]), -MATCH_SCALE * unit_match(p, tr.n[t], self.g.size) - cm[t], np.nan)
-            vs.append(v)
-        return self.score(vs, only)["z"].reshape(len(self.day), -1)
+        return self.changed(share_of, where, only, lambda p, s: p * (1.0 - min(s, 1.0)), unit_match, -MATCH_SCALE)
 
 
 def main(what: str) -> None:

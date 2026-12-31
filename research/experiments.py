@@ -13,6 +13,7 @@ from dataclasses import dataclass, replace
 
 import common as C
 import numpy as np
+from scipy import ndimage
 
 from himsat.detect.profiles import match_quality, shift_curves, unit_slip
 from himsat.detect.slip_series import (
@@ -81,23 +82,35 @@ class Scene:
 
     def score(self, vs: list[np.ndarray], only: np.ndarray | None = None) -> dict:
         per: dict[str, list] = {}
-        for (tr, _, quiet, spent, widen), v in zip(self.tracks, vs, strict=True):
+        if not hasattr(self, "patterns"):
+            self.patterns = [{} for _ in self.tracks]  # the patterns come from the quiet series: the same for every injection
+        for (tr, _, quiet, spent, widen), v, cache in zip(self.tracks, vs, self.patterns, strict=True):
             res, sd = shared_mode_scores(v, tr.day, modes=self.g.modes, window=self.g.window, min_n=self.g.min_images,
-                                         basis_from=quiet, only=only)
+                                         basis_from=quiet, only=only, cache=cache)
             res[spent] = np.nan
             per.setdefault(tr.name, []).append((tr.day, res, sd * widen[:, None, None]))
         return merge_looks(per)
 
     def injected(self, slip_of, where: np.ndarray, only: np.ndarray | None = None) -> np.ndarray:
         """Scores if the cells in ``where`` had also moved by ``slip_of(days)`` metres."""
+        return self.changed(slip_of, where, only, lambda p, s: shift_curves(p, s), unit_slip, 1.0)
+
+    def changed(self, amount_of, where: np.ndarray, only: np.ndarray | None, change, unit, factor: float) -> np.ndarray:
+        """Scores after ``change`` was applied to the curves of the cells in ``where``. Only the units that contain such a
+        cell are measured again; all others keep their quiet value."""
+        h = self.g.size
+        rows, cols = np.flatnonzero(where.any(1)), np.flatnonzero(where.any(0))
+        w = np.s_[max(rows[0] - 2 * h, 0):rows[-1] + 2 * h + 1, max(cols[0] - 2 * h, 0):cols[-1] + 2 * h + 1]
+        near = ndimage.binary_dilation(where, np.ones((h + h % 2 + 1, h + h % 2 + 1)))[w]
         vs = []
         for tr, cm, quiet, *_ in self.tracks:
             v = quiet.copy()
-            for t, s in enumerate(slip_of(tr.day)):
+            for t, s in enumerate(amount_of(tr.day)):
                 if s:
-                    p = tr.sums[t].copy()
-                    p[where] = shift_curves(p[where], s)
-                    v[t] = np.where(np.isfinite(quiet[t]), unit_slip(p, tr.n[t], self.g.size) - cm[t], np.nan)
+                    p = tr.sums[t][w].copy()
+                    p[where[w]] = change(p[where[w]], s)
+                    new = factor * unit(p, tr.n[t][w], h) - cm[t][w]
+                    v[t][w] = np.where(near, np.where(np.isfinite(quiet[t][w]), new, np.nan), quiet[t][w])
             vs.append(v)
         return self.score(vs, only)["z"].reshape(len(self.day), -1)
 
