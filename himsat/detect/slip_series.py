@@ -62,6 +62,33 @@ def remove_common_mode(y: np.ndarray, se: np.ndarray, pe: np.ndarray, pn: np.nda
     return out
 
 
+def remove_height_pattern(v: np.ndarray, pe: np.ndarray, pn: np.ndarray, elev: np.ndarray, satellite: np.ndarray,
+                          first: int = 12) -> np.ndarray:
+    """Change of ``v`` against each slope's usual value, without what depends on height and facing direction.
+
+    Snow and melt change whole height bands and aspects at once, a failing slope changes alone. Usual = median
+    of the ``first`` images of the same satellite; the pattern is fitted robustly over all slopes of a pass.
+    """
+    out = np.full_like(v, np.nan)
+    h = (elev - np.nanmean(elev)) / 1000.0
+    x = np.stack([np.ones_like(h), h, h**2, h**3, pe, pn, h * pe, h * pn], -1)
+    for s in np.unique(satellite):
+        i = np.flatnonzero(satellite == s)
+        usual = _median(v[i[:first]])
+        for t in i:
+            d = v[t] - usual
+            ok = np.isfinite(d)
+            if ok.sum() < 50:
+                continue
+            a, b, w = x[ok], d[ok], np.ones(ok.sum())
+            for _ in range(8):
+                c = np.linalg.lstsq(a * w[:, None], b * w, rcond=None)[0]
+                r = b - a @ c
+                w = np.sqrt(np.minimum(1.0, 1.5 * nmad(r) / np.maximum(np.abs(r), 1e-9)))
+            out[t] = d - x @ c
+    return out
+
+
 def nmad(x: np.ndarray, axis: int = 0) -> np.ndarray:
     return 1.4826 * np.nanmedian(np.abs(x - np.nanmedian(x, axis=axis, keepdims=True)), axis=axis)
 

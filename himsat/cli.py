@@ -475,12 +475,13 @@ def slopes_update(aoi_id: str, days: int = typer.Option(None, help="days of hist
     res = m.update(since_days=days, progress=console.print)
     m.save(res)
     console.print(f"{len(res.units)} slope units, {res.images_added} new images, {len(res.alarms)} alarm(s) in the last 30 days; "
-                  f"threshold {res.threshold:.2f} for {m.cfg.false_alarms_per_year:g} false-alarm passes/year (nominal)")
+                  f"thresholds {res.threshold:.2f} (motion) and {res.change_threshold:.2f} (surface change) for {m.cfg.false_alarms_per_year:g} false-alarm passes/year each (nominal)")
     for track, dates in res.version_changes.items():
         console.print(f"[yellow]{track}: the image archive changed on {', '.join(dates)}; slopes were levelled there[/yellow]")
-    t = Table("lat", "lon", "elev (m)", "score", "alarm", "slip (m)", "last look")
-    for u in sorted(res.units, key=lambda u: -u.score)[:top]:
-        t.add_row(f"{u.lat:.4f}", f"{u.lon:.4f}", f"{u.elevation_m:.0f}", f"{u.score:.2f}", "yes" if u.alarm else "",
+    t = Table("lat", "lon", "elev (m)", "motion", "change", "alarm", "slip (m)", "last look")
+    for u in sorted(res.units, key=lambda u: -u.level)[:top]:
+        t.add_row(f"{u.lat:.4f}", f"{u.lon:.4f}", f"{u.elevation_m:.0f}", f"{u.score:.2f}", f"{u.change_score:.2f}",
+                  " + ".join([w for w, on in (("motion", u.alarm), ("change", u.change_alarm)) if on]),
                   f"{u.slip_m:+.2f} ± {u.slip_se_m:.2f}", f"{u.last_look:%Y-%m-%d}")
     console.print(t)
 

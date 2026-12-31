@@ -136,6 +136,17 @@ def unit_slip(prof: np.ndarray, n: np.ndarray, size: int = 3) -> np.ndarray:
     return np.where(good, SLIPS[i] + off * (SLIPS[1] - SLIPS[0]), np.nan)
 
 
+MATCH_SCALE = 20.0  # scatter of a unit's match is ~0.02; times 20 it has the size of the slip scatter in metres
+
+
+def unit_match(prof: np.ndarray, n: np.ndarray, size: int = 3) -> np.ndarray:
+    """Height of the best match of every unit: it falls when the surface stops looking like the reference."""
+    k = np.ones(size)
+    p = ndimage.convolve1d(ndimage.convolve1d(prof, k, 0, mode="constant"), k, 1, mode="constant")
+    c = np.round(ndimage.convolve1d(ndimage.convolve1d(n, k, 0, mode="constant"), k, 1, mode="constant"))
+    return np.where(c >= MIN_CHIPS, p.max(-1) / np.maximum(c, 1), np.nan)
+
+
 def match_quality(prof: np.ndarray, n: np.ndarray, where: np.ndarray) -> float:
     """Typical height of the correlation peak over the cells ``where``: a collapse means a different product."""
     k = where & (n > 0)

@@ -1,4 +1,4 @@
-"""Live slope monitoring: motion of every steep slope of an AOI, with a false-alarm budget.
+"""Live slope monitoring: motion and surface change of every steep slope, each with a false-alarm budget.
 
 One update does the following:
 
@@ -10,9 +10,12 @@ The archive changes how it places pixels on the terrain from time to time (a new
 slopes then appear to jump by metres. Changes are found from the scene as a whole. A reference never mixes
 two versions, and each slope is levelled across a change.
 
+Two things are scored from the same curves: where the best match lies (slip) and how good it is (a surface
+that stops looking like the reference: debris, cracks, motion too fast to follow).
+
 Step 3 recomputes from the start on purpose. It takes seconds, needs no hidden detector state, and lets
-anyone reproduce an alarm from the stored files. Method, audit and tests: ``docs/RESEARCH_LOG.md`` and
-``research/PROTOCOL.md``.
+anyone reproduce an alarm from the stored files. Method, audit and tests: ``docs/RESEARCH_LOG.md``,
+``research/PROTOCOL.md`` and ``research/PROTOCOL_MATCH.md``.
 """
 
 from __future__ import annotations
@@ -89,23 +92,29 @@ class SlopeUnit:
     looks_per_year: float
 
     alarm: bool = False  # the score was above the threshold of its pass within the last 30 days
+    change_score: float = 0.0  # the same three for loss of match
+    change_threshold: float = float("inf")
+    change_alarm: bool = False
 
     @property
     def level(self) -> float:
-        """Score relative to the alarm threshold, 0..1."""
-        return 1.0 if self.alarm else float(np.clip(self.score / self.threshold, 0, 0.99))
+        """The higher of the two scores relative to its alarm threshold, 0..1."""
+        if self.alarm or self.change_alarm:
+            return 1.0
+        return float(np.clip(max(self.score / self.threshold, self.change_score / self.change_threshold), 0, 0.99))
 
 
 @dataclass
 class SlopeResult:
     units: list[SlopeUnit] = field(default_factory=list)
     threshold: float = 0.0
+    change_threshold: float = float("inf")
     images_added: int = 0
     version_changes: dict[str, list[str]] = field(default_factory=dict)
 
     @property
     def alarms(self) -> list[SlopeUnit]:
-        return [u for u in self.units if u.alarm]
+        return [u for u in self.units if u.alarm or u.change_alarm]
 
 
 def _days(t: datetime) -> float:
@@ -236,7 +245,8 @@ class SlopeMonitor:
                 if float(z["day"]) <= _days(end):
                     prof, n = z["prof"].astype("float32"), z["n"].astype("float32")
                     rows.append((float(z["day"]), P.unit_slip(prof, n, self.cfg.unit_cells), P.match_quality(prof, n, self.watch),
-                                 float(z["incidence"]), float(z["look"]), str(z["satellite"])))
+                                 float(z["incidence"]), float(z["look"]), str(z["satellite"]),
+                                 P.unit_match(prof, n, self.cfg.unit_cells)))
         if len(rows) < self.cfg.min_images:
             return None
         rows.sort(key=lambda r: r[0])
@@ -244,8 +254,12 @@ class SlopeMonitor:
         pe, pn = S.slip_sensitivity(tr["c_slope"], tr["c_aspect"], float(np.median([r[3] for r in rows])), rows[0][4])
         y = T.remove_common_mode(y, np.where(np.isfinite(y), 0.3, np.nan), pe, pn, tr["c_elev"])
         y[:, (np.hypot(pe, pn) < self.cfg.min_sensitivity) | ~self.watch] = np.nan
-        return {"day": np.array([r[0] for r in rows]), "y": y, "match": np.array([r[2] for r in rows]),
-                "satellite": np.array([r[5] for r in rows])}
+        sat = np.array([r[5] for r in rows])
+        loss = -P.MATCH_SCALE * np.stack([r[6] for r in rows])
+        loss[:, ~self.watch] = np.nan
+        loss = T.remove_height_pattern(loss, pe, pn, tr["c_elev"], sat)
+        return {"day": np.array([r[0] for r in rows]), "y": y, "loss": loss, "match": np.array([r[2] for r in rows]),
+                "satellite": sat}
 
     @property
     def watch(self) -> np.ndarray:
@@ -307,15 +321,15 @@ class SlopeMonitor:
         res.images_added = res_added
         return res
 
-    def series(self, end: datetime) -> dict | None:
-        """Standardised score of every slope unit for every pass up to ``end``."""
+    def series(self, end: datetime, measure: str = "y") -> dict | None:
+        """Standardised score of every slope unit for every pass up to ``end``: slip (``y``) or ``loss`` of match."""
         per: dict[str, list] = defaultdict(list)
         changes: dict[str, list[str]] = {}
         for folder in sorted((self.root / "curves" / f"ref{end.year - 1}").glob("R*")):
             pos = self._positions(folder, end)
             if pos is None:
                 continue
-            y, spent, widen, breaks = T.join_versions(pos["y"], pos["match"], pos["satellite"])
+            y, spent, widen, breaks = T.join_versions(pos[measure], pos["match"], pos["satellite"])
             days, name = pos["day"], folder.name.split("_")[0]
             if breaks:
                 changes[folder.name] = [f"{datetime.fromtimestamp(days[i] * 86400, UTC):%Y-%m-%d}" for i in breaks]
@@ -325,22 +339,31 @@ class SlopeMonitor:
             per[name].append((days, res, sd * widen[:, None, None]))
         return {**T.merge_looks(per), "changes": changes} if per else None
 
+    def _scored(self, lk: dict, end: datetime) -> dict | None:
+        """Scores, network thresholds and alarms of the last 30 days for one measure."""
+        days, now = lk["day"], _days(end)
+        year, recent = days > now - 365.25, days > now - 30
+        n = np.isfinite(lk["z"][year]).sum(axis=0)
+        units = n >= 10
+        if not units.any():
+            return None
+        score = slope_scores(np.where(units, lk["z"], np.nan).reshape(len(days), -1), self.cfg.passes)
+        thr = network_thresholds(score, float(year.sum()), self.cfg.false_alarms_per_year)
+        return {"n": n, "units": units, "recent": recent, "threshold": float(thr[-1]),
+                "alarm": (score[recent] > thr[recent, None]).any(axis=0).reshape(units.shape),
+                "top": np.maximum(score[recent].max(axis=0, initial=0.0), 0.0).reshape(units.shape)}
+
     def evaluate(self, end: datetime) -> SlopeResult:
         lk = self.series(end)
         if lk is None:
             return SlopeResult()
-        days, now = lk["day"], _days(end)
-        year = days > now - 365.25
-        n = np.isfinite(lk["z"][year]).sum(axis=0)
-        units = n >= 10
-        if not units.any():
+        q = self._scored(lk, end)
+        if q is None:
             return SlopeResult(version_changes=lk["changes"])
-        score = slope_scores(np.where(units, lk["z"], np.nan).reshape(len(days), -1), self.cfg.passes)
-        thr = network_thresholds(score, float(year.sum()), self.cfg.false_alarms_per_year)
-        recent = days > now - 30
-        alarm = (score[recent] > thr[recent, None]).any(axis=0).reshape(units.shape)
-        top = np.maximum(score[recent].max(axis=0, initial=0.0), 0.0).reshape(units.shape)
-        b = float(thr[-1])
+        lost = self.series(end, "loss")
+        e = self._scored(lost, end) if lost else None
+        days, n, units, recent, alarm, top = lk["day"], q["n"], q["units"], q["recent"], q["alarm"], q["top"]
+        b, be = q["threshold"], e["threshold"] if e else float("inf")
         with np.errstate(invalid="ignore", divide="ignore"):
             w = np.nan_to_num(1.0 / lk["sd"][recent]**2)
             den = w.sum(axis=0)
@@ -353,8 +376,9 @@ class SlopeMonitor:
             last = days[np.flatnonzero(np.isfinite(lk["z"][:, r, c]))[-1]]
             out.append(SlopeUnit(int(r), int(c), float(lon), float(lat), float(tr["c_elev"][r, c]),
                                  float(tr["c_slope"][r, c]), float(top[r, c]), b, float(slip[r, c]), float(se[r, c]),
-                                 datetime.fromtimestamp(last * 86400, UTC), float(n[r, c]), bool(alarm[r, c])))
-        return SlopeResult(out, b, version_changes=lk["changes"])
+                                 datetime.fromtimestamp(last * 86400, UTC), float(n[r, c]), bool(alarm[r, c]),
+                                 *((float(e["top"][r, c]), be, bool(e["alarm"][r, c])) if e else ())))
+        return SlopeResult(out, b, be, version_changes=lk["changes"])
 
     # -- output ----------------------------------------------------------------------------
     def geojson(self, res: SlopeResult) -> dict:
@@ -368,12 +392,14 @@ class SlopeMonitor:
             num = lambda v, k=3: round(v, k) if np.isfinite(v) else None  # noqa: E731
             feats.append({"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [
                 [[round(float(a), 5), round(float(b), 5)] for a, b in zip(lon, lat, strict=True)]]},
-                "properties": {"level": num(u.level), "alarm": u.alarm, "score": num(u.score, 2),
+                "properties": {"level": num(u.level), "alarm": u.alarm or u.change_alarm, "score": num(u.score, 2),
+                               "slip_alarm": u.alarm, "change_alarm": u.change_alarm, "change_score": num(u.change_score, 2),
                                "slip_m": num(u.slip_m), "slip_se_m": num(u.slip_se_m), "elevation_m": round(u.elevation_m),
                                "slope_deg": round(u.slope_deg), "last_look": u.last_look.isoformat(),
                                "looks_per_year": round(u.looks_per_year)}})
         return {"type": "FeatureCollection", "features": feats,
                 "properties": {"aoi": self.ctx.cfg.id, "threshold": round(res.threshold, 2) if np.isfinite(res.threshold) else None,
+                               "change_threshold": round(res.change_threshold, 2) if np.isfinite(res.change_threshold) else None,
                                "units": len(res.units), "archive_changes": res.version_changes,
                                "false_alarms_per_year": self.cfg.false_alarms_per_year}}
 

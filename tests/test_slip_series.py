@@ -157,3 +157,19 @@ def test_a_satellite_with_too_few_images_is_left_out():
     y = np.random.default_rng(12).normal(0, 0.3, (40, 400, 1))
     out, *_ = join_versions(y, np.full(40, 0.7), np.array(["S1A"] * 38 + ["S1D"] * 2))
     assert np.isnan(out[38:]).all() and np.isfinite(out[:38]).all()
+
+
+def test_snow_melt_is_removed_but_a_single_changed_slope_stays():
+    from himsat.detect.slip_series import remove_height_pattern
+
+    rng = np.random.default_rng(3)
+    elev = rng.uniform(3500, 6000, (20, 30))
+    pe, pn = rng.uniform(-1, 1, (2, 20, 30))
+    v = rng.normal(0, 0.3, (40, 20, 30)) + rng.normal(0, 2, (20, 30))
+    v[30:] += 4 * np.clip((5000 - elev) / 1000, 0, None) + 2 * pn  # melt from below, sunny side first
+    v[35:, 7, 7] += 6
+    out = remove_height_pattern(v, pe, pn, elev, np.array(["S1A"] * 40))
+    rest = np.ones((20, 30), bool)
+    rest[7, 7] = False
+    assert np.abs(np.median(out[35:], axis=0)[rest]).mean() < 0.5
+    assert np.median(out[35:, 7, 7]) > 4.5

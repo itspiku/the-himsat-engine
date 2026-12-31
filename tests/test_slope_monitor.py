@@ -30,7 +30,7 @@ class FakeCatalog:
         return out
 
 
-def _world(monkeypatch, tmp_path, slip_m, jump_at=None):
+def _world(monkeypatch, tmp_path, slip_m, jump_at=None, buried_from=None):
     rng = np.random.default_rng(0)
     h, w = GRID.shape
     texture = 4 * ndimage.gaussian_filter(rng.normal(size=(h, w)), 1.5) / 0.19
@@ -52,6 +52,8 @@ def _world(monkeypatch, tmp_path, slip_m, jump_at=None):
         # a new geocoding moves every place by its own amount
         ground = texture if jump_at is None or t < jump_at else jumped
         moved = np.where(zone, ndimage.shift(ground, (0, float(np.median(pe)) * s / 10), order=3, mode="nearest"), ground)
+        if buried_from is not None and t >= buried_from:  # debris covers the slope: nothing moved, all looks new
+            moved = np.where(zone, texture[::-1, ::-1], moved)
         noise = np.random.default_rng(int(t.timestamp()) % 2**31).normal(0, 1.5, texture.shape)
         return (10 ** ((moved + noise - 10) / 10)).astype("float32")
 
@@ -86,6 +88,16 @@ def test_moving_slope_stands_out_and_update_is_incremental(monkeymodule, tmp_pat
     gj = m.geojson(res)
     assert gj["properties"]["units"] == len(gj["features"])
     assert m.save(res).exists()
+
+
+def test_a_buried_slope_is_reported_as_change_not_as_motion(monkeymodule, tmp_path_factory):
+    m = _world(monkeymodule, tmp_path_factory.mktemp("buried"), slip_m=0.0, buried_from=END - timedelta(days=20))
+    res = m.update(end=END)
+    unit = next(u for u in res.units if (u.row, u.col) == (3, 3))
+    assert unit.change_alarm and unit in res.alarms and unit.level == 1.0
+    assert not [u for u in res.alarms if u.row >= 7 or u.col >= 7]
+    p = next(f["properties"] for f in m.geojson(res)["features"] if f["properties"]["change_alarm"])
+    assert p["alarm"] and p["change_score"] > 0
 
 
 def test_quiet_slopes_do_not_alarm(monkeymodule, tmp_path_factory):
