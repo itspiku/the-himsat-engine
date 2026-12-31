@@ -8,7 +8,8 @@ Acquisitions processed: 44 Sentinel-1, 72 Sentinel-2 (1 skipped as cloudy/no cov
 
 - **Warned before the event:** no (no MEDIUM/HIGH alert within 2 km of the source in the 30 days before). Highest pre-event status within 2 km: LOW.
 - **Pre-event alerts elsewhere** (potential false alarms; MEDIUM alerts are held for review): 2 (1 HIGH, 1 MEDIUM).
-- **Event detected after it happened:** confident radar mass-movement detection near the source 26 h after the event.
+- **First confident change near the source after the event, optical (Sentinel-2):** image taken 26 h after it, 1 patch, 0.08 km² within 5 km. Such patches also appear without an event: 2 of 55 earlier passes had one, at most 0.30 km² in a pass.
+- **First confident change near the source after the event, radar (Sentinel-1):** image taken 58 h after it, 9 patches, 2.82 km² within 5 km. Such patches also appear without an event: 14 of 40 earlier passes had one, at most 1.38 km² in a pass.
 
 ## Alerts the system would have issued
 

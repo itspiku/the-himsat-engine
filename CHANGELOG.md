@@ -22,8 +22,8 @@ that produced them.
   year earlier, so normal summer speed-ups are not flagged as acceleration.
 - `scripts/extend_hindcast_baseline.py`, which adds an earlier radar season to an existing hindcast.
 - Final Rasuwa hindcast with a 2025 baseline season: no precursor was detectable by offset tracking.
-  The earlier apparent warning was a normal summer speed-up. Radar detected the event 26 h after it
-  happened. See the README.
+  The earlier apparent warning was a normal summer speed-up. The first optical image with a change near the
+  source was taken 26 h after the event, the first radar image 58 h after it. See the README.
 - An evaluation summary in hindcast reports and in the replay view: whether there was a warning near
   the source, the lead time, alerts elsewhere and post-event detection time.
 - Optional InSAR (ASF HyP3) line-of-sight velocities for mm-scale creep.
@@ -48,6 +48,8 @@ that produced them.
   a warning. Every other pre-event alert counts as a potential false alarm.
 
 ### Fixed
+- Hindcast reports credited every detection after an event to radar. The 26 h given for the Rasuwa event was an optical
+  image; radar followed at 58 h. Reports now name the sensor and say how often such changes appeared without an event.
 - A cut-off download no longer loses its scene. GDAL kept the incomplete part and gave it back on every retry of the
   same address, until the process was restarted; retries now use a new address.
 - A damaged file in the image cache no longer blocks its scene for ever: it is fetched again. Two processes that

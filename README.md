@@ -127,7 +127,7 @@ report: [data/hindcasts/rasuwa-2026/report.md](data/hindcasts/rasuwa-2026/report
 |---|---|
 | Warning before the event? | **No.** No MEDIUM/HIGH alert within 2 km of the source in the 30 days before. The highest pre-event status there was LOW. |
 | False alarms | **2** pre-event alerts elsewhere in six months (1 HIGH, 1 MEDIUM, both on Lirung Glacier in the Langtang valley, a different catchment, unverified). Over the quiet 2025 season (May–Oct), 2 MEDIUM alerts. |
-| Detection after the event | Confident radar mass-movement detection near the source **26 h** after the event. Post-event MEDIUM alerts followed for the lakes and the landslide downstream. |
+| Detection after the event | First confident change within 5 km of the source: optical image taken **26 h** after the event (one small patch, 0.08 km²), radar image taken **58 h** after it (9 patches, 2.8 km²). Such patches are common in the monsoon: 14 of the 40 earlier radar passes had at least one, up to 1.4 km² in a pass, so one patch alone proves little. Post-event MEDIUM alerts followed for the lakes and the landslide downstream. |
 
 What the replay taught us. Each row is a model version that we built, measured and revised:
 
