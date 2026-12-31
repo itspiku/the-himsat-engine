@@ -61,14 +61,16 @@ acquisition. A 3-hour cycle therefore catches each new pass soon after publicati
   flow path, evidence chart) and approves or cancels. Approval is logged with the officer's
   name (`approved_by`).
 * Every alert records the generator (`template` or `llm:<model>`) and the validator report.
-* Repeats: while an alert is in force (72 h for HIGH, 7 days for MEDIUM), a second one at the same level is made only
-  after 24 h (HIGH) or 72 h (MEDIUM) **and** if the score has risen by at least 0.10. When it runs out and the site is
-  still dangerous, a renewal waits for review. MEDIUM→HIGH is immediate.
-* All-clear: drafted when people were warned and new measurements show that the danger is over. It always waits for
-  review. Missing measurements never lead to an all-clear.
-* Cancelling an alert does not send a message to people who already received it. Tell them yourself.
-* Failed deliveries are repeated automatically while the alert is in force (at most 8 times), or at once with
-  `himsat alerts retry`. `dispatched` does not prove that anyone was reached: a channel that is not set up is skipped.
+* Repeats: what counts is what people *received*. While a warning is in force (72 h for HIGH, 7 days for MEDIUM), a
+  second one at the same level is made only after 24 h (HIGH) or 72 h (MEDIUM) **and** if the score has risen by at least
+  0.10. When it runs out and the site is still dangerous, a renewal waits for review. MEDIUM→HIGH is immediate. A draft
+  that nobody received never holds back a warning.
+* Drafts disappear from the queue when newer measurements contradict them. A warning that has run out cannot be approved.
+* All-clear: drafted when people were warned and a valid comparison shows that the change is over. It always waits for
+  review. Missing or uncertain measurements never lead to an all-clear.
+* Cancelling stops the sending at once, but does not tell people who already received the alert. Tell them yourself.
+* Failed deliveries are repeated by themselves with growing pauses (5 minutes to 1 hour) as long as the alert is in force
+  and nothing newer has gone out, or at once with `himsat alerts retry`. `dispatched` does not prove that anyone was reached: a channel that is not set up is skipped.
   Check `GET /api/admin/alerts/{id}/deliveries`.
 
 ### Recommended subscriber set (Rasuwa example)
@@ -94,8 +96,9 @@ downstream asset** lies inside their area.
   `himsat_last_run_finished_timestamp{aoi}`, HTTP latency.
   **Alert if the last finished run is older than 2 × the schedule interval.**
 * Scenes that fail are marked `failed` in `scenes` (`stats.error` holds the reason) and tried again in later cycles, as
-  are scenes that were published late, up to 45 days back and at most 5 times. For older ones run
-  `himsat run <aoi> --start <date>`. One bad scene never stops a cycle.
+  are scenes that were published late, up to 45 days back. One that keeps failing while others work is tried once a day.
+  For older ones run `himsat run <aoi> --start <date>`. One bad scene never stops a cycle. A cycle in which images were waiting
+  and none worked is `failed`.
 
 ## 5. Validating and tuning
 

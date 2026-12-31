@@ -33,6 +33,8 @@ that produced them.
 - nginx and systemd deployment examples, plus a contributing guide and security policy.
 
 ### Changed
+- Hindcasts treat alerts that go out without review as sent, so that repeats and all-clears follow as in live use, and the
+  report says which alerts would have waited for an officer.
 - Monitoring prepares several map tiles at the same time (`HIMSAT_COMPUTE_WORKERS`). Results do not depend on the number.
 - Risk model `2026.12-9`: pairs that share one radar image count as one measurement of a speed-up, and a scar seen from
   several orbits counts once. Images whose slices lie more than 0.5 km apart (before: 5 km) are never paired for speed.
@@ -66,17 +68,19 @@ that produced them.
 - Map: arrival times and names in Nepali, one dot per site, the result of sending an alert, a slider that works with the
   keyboard, all dates in Nepal time, and labels for every form field.
 - Sending: an SMS gateway timeout, or any later error in the same scene, erased the alert and the record of messages
-  already sent. Alerts are now saved first and sent afterwards, each delivery is committed at once, and `himsat watch`
-  repeats failed deliveries every five minutes while the alert is in force.
-- An old HIGH alert, even one that was never sent, silenced later HIGH alerts of the same site for ever. A danger that
-  returns now gives a new alert, and one that persists after the alert has run out is renewed for review.
-- People who had been warned did not always get an all-clear. After a cancelled alert, the next one waits for review.
+  already sent. Alerts are now saved first. Every message is claimed before it goes out, so that two processes cannot send it
+  twice, and failed ones are repeated as long as the alert is in force. Cancelling stops the sending at once.
+- An old HIGH alert, even one that was never sent, silenced later HIGH alerts of the same site for ever. Alerts are now
+  compared with what people received: a danger that returns gives a new alert, one that persists is renewed for review, and a
+  level that wavers does not repeat the warning.
+- People who had been warned did not always get an all-clear, also at lakes that stay dangerous without changing. After a
+  cancelled alert, the next one waits for review. Expired warnings cannot be approved, and outdated drafts leave the queue.
 - Evidence older than the alert's lifetime (a new deployment, a worker that was down) is held for review instead of being
   sent as a current warning.
 - Missing measurements lowered a site's level and could draft an all-clear. Now neither happens without recent data.
 - Scenes that failed, or were published after a newer one was processed, were never processed. Live monitoring now
-  returns to them for 45 days.
-- A pond next to a lake could overwrite the lake's area and outline. A landslide-dammed lake was missed when the optical
+  returns to them for 45 days, and a landslide can also be confirmed by an image that arrives late.
+- A pond next to a lake could overwrite the lake's area and outline, and a lake cut in two by ice or a map tile seemed to shrink. A landslide-dammed lake was missed when the optical
   image came before the radar confirmation.
 - Sites found while OpenStreetMap was unreachable kept an empty list of places at risk.
 - `/api/health` counted runs in which every scene failed, and one healthy area hid a dead one.
