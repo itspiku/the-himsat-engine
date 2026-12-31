@@ -414,6 +414,10 @@ The old rule was quiet by luck. Its mixed pairs added false uphill motion, which
 rest. The comparison was stopped at that point: it also was not a fair one, because the 2025 season was loaded after 2026, and
 sites that only become significant with that baseline are not created afterwards. The final replay loads 2025 first.
 
+*Two corrections to the entries above, found by the statistics review: held-out test 1 (Rasuwa) rests on two tracks and 10 scored passes, not on
+three tracks and 24 passes, because all eight passes of track 85 after 5 May 2026 were dropped for bad match. At Blatten only track 88
+used its first three Sentinel-1C images for levelling; on the other tracks every 1C image was dropped.*
+
 ### Finding 13: one satellite, one slice cut, and still two positions (`research/geocoding_states.py`)
 
 The remaining false motion comes from the Sentinel-1D images themselves. On two of three orbits they sit in at least two
