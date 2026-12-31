@@ -9,7 +9,7 @@ raw results are in [research/](../research/), the history in the [research log](
 |---|---|---|---|---|
 | Slow motion before a slope failure (radar) | Rasuwa 2026, Chamoli 2021, Blatten 2025, Piz Scerscen 2024, Brienz 2023 | **0 of 5** | – | Rasuwa and Blatten only in a secondary analysis |
 | Surface change before a failure (radar) | the same | **0 of 3**, plus Blatten | 7 days before Blatten | Blatten suggested the idea, so it is no proof; the village was already empty |
-| New lake behind a blocked river (radar) | ten lakes, 2016 – 2025, in six countries | **0 of 10** | – | detector not in use |
+| New lake behind a blocked river (radar) | ten lakes at eight places, 2016 – 2025 | **0 of 10** | – | detector not in use |
 | Two barrier lakes in the upper Lhende Khola, 28 August 2026 | 2 | **0 of 2** | – | in the published replay; the lower one can be seen by eye in the radar image of 28 August |
 | Any change near the source after the event | Rasuwa 2026 | 1 of 1 | optical 26 h, radar 58 h after it | not a fixed test; similar patches are common in the monsoon |
 
