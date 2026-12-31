@@ -16,16 +16,17 @@ from pathlib import Path
 
 import common as C
 import numpy as np
-import rasterio
+from slip_sums import cached_db
 
-from himsat.detect.new_lakes import find, possible_lakes
+from himsat.detect.new_lakes import NewLake, pick, possible_lakes, score
 from himsat.geo.geometry import rasterize
 from himsat.geo.grid import Grid, to_lonlat
 from himsat.ingest.dem import load_dem
 from himsat.ingest.stac import Catalog, group_acquisitions
 
 FLOOR_DB = 2.0
-SCORES = C.DATA / "lakes" / "v2"
+LIMITS = np.arange(2.0, 12.01, 0.5)
+SCORES = C.DATA / "lakes" / "v3"
 MAX_AGE_DAYS, MIN_REF, MAX_REF = 60, 2, 4
 EVENTS = {  # name: (box, first day, last day of the lake)
     "rasuwa": ((85.42, 28.24, 85.60, 28.38), "2026-08-26", "2026-09-10"),
@@ -88,13 +89,19 @@ def run(passes: list[tuple[datetime, int, object]], load, lakes, grid: Grid, sta
         now, olds = load(ref), [x for x in map(load, earlier) if x is not None]
         if now is None or len(olds) < MIN_REF:
             return row | {"tested": False}
-        hits = []
-        for f in find(lakes, before(olds), now, FLOOR_DB):
+        old = before(olds)
+        s, testable = score(lakes, old, now)
+
+        def describe(f: NewLake) -> dict:
             r, c = divmod(int(lakes.outlet[f.index]), lakes.shape[1])
             lon, lat = to_lonlat(grid.x0 + (c + 0.5) * grid.res, grid.y0 - (r + 0.5) * grid.res, grid.epsg)
-            hits.append({"lake": f.index, "db": round(f.score_db, 2), "area_m2": round(f.area_m2), "depth_m": f.depth_m,
-                         "dam": [round(float(lon), 4), round(float(lat), 4)], "testable": round(f.testable, 2)})
-        return row | {"tested": True, "valid": round(float(np.isfinite(now).mean()), 2), "hits": hits}
+            return {"lake": f.index, "db": round(f.score_db, 2), "area_m2": round(f.area_m2), "depth_m": f.depth_m,
+                    "dam": [round(float(lon), 4), round(float(lat), 4)], "testable": round(f.testable, 2)}
+
+        # "hits": overlaps resolved once, at the floor (as registered). "hits_at": resolved at each limit, as in live use
+        at = {f"{x:.1f}": [describe(f) for f in pick(lakes, s, testable, x)] for x in LIMITS}
+        return row | {"tested": True, "valid": round(float(np.isfinite(now).mean()), 2), "median_db": round(float(np.nanmedian(now)), 1),
+                      "candidates_testable": round(float(np.isfinite(s).mean()), 2), "hits": at[f"{FLOOR_DB:.1f}"], "hits_at": at}
 
     with ThreadPoolExecutor(4) as ex:
         return list(ex.map(one, todo))
@@ -119,10 +126,10 @@ def scores(area: str, first: str, last: str) -> None:
 
     def load(f: Path) -> np.ndarray:
         if f not in seen:
-            with rasterio.open(f) as src:
-                a = src.read(1).astype("float32")
-            a[a == -32768] = np.nan
-            seen[f] = block_db(a / 10.0 if np.nanmax(np.abs(a)) > 100 else a)
+            db = cached_db(f)
+            if not -16 < np.nanmedian(db) < -3:  # terrain in VV; anything else is a wrong scale
+                raise ValueError(f"{f.name}: median {np.nanmedian(db):.1f} dB is not plausible")
+            seen[f] = block_db(db)
         return seen[f]
 
     rows = run(passes, load, lakes, grid, datetime.fromisoformat(first), datetime.fromisoformat(last))

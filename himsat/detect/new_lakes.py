@@ -246,7 +246,11 @@ def score(lakes: PossibleLakes, before_db: np.ndarray, now_db: np.ndarray, floor
 
 def find(lakes: PossibleLakes, before_db: np.ndarray, now_db: np.ndarray, limit_db: float) -> list[NewLake]:
     """New lakes in this pass, the clearest first. Of overlapping candidates only the best remains."""
-    s, testable = score(lakes, before_db, now_db)
+    return pick(lakes, *score(lakes, before_db, now_db), limit_db)
+
+
+def pick(lakes: PossibleLakes, s: np.ndarray, testable: np.ndarray, limit_db: float) -> list[NewLake]:
+    """The candidates of :func:`score` that reach the limit, without overlaps."""
     taken = np.zeros(int(np.prod(lakes.shape)), bool)
     found = []
     size = np.diff(lakes.start)

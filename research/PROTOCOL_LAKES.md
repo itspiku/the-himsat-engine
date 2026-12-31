@@ -71,23 +71,21 @@ pass of the period can be tested. For every lake we give the first pass of the p
 The detector goes into the monitoring if at least half of the lakes with a testable pass are found **and** test 1 gives at most two reports per 1,000 km² and year. Reports always
 wait for an officer. If it fails, it is recorded as failed and stays out.
 
-## Result (31 December 2026): failed
+## Amendment 2 (31 December 2026): the first verdict is withdrawn, a scale error
 
-Limit 9.0 dB (`results/new_lakes_rule.json`).
+A first verdict ("failed, 0 of 10, limit 9.0 dB") was published on this branch. **It is not valid.** An independent reviewer found that the script read the stored
+images of the quiet years at twice their true value in dB (steps of 0.05 dB, read as 0.1). The images of the known lakes were read correctly. So the limit was
+chosen on doubled numbers and applied to true ones. Doubling also made ordinary ground look too dark to be tested: at Brienz only 1 % of the possible
+lakes were tested instead of 97 %. The first results are kept as `results/*_wrong_scale.json`. The reason for amendment 1 (10.5 dB against 8.5 dB at Rasuwa) rested on the
+same error; the glacier and river conditions stay, because a second change now would be made with knowledge of the test.
 
-| Test | Result | Needed |
-|---|---|---|
-| Quiet years not used for the choice | 9 reports, 1.75 per 1,000 km² and year | at most 2 |
-| Known lakes with a testable pass | **0 of 10 found** | at least 5 |
+What we already know, and what follows from it:
 
-**The detector stays out of the monitoring.** HimSat still cannot report a new lake by radar.
+- **The scores of the known lakes do not change, and we have seen them.** Best score near each place: Mataian 6.4, Blatten 5.4, Hítardalur 3.7, Hapuku 3.5,
+  Chilcotin 3.5, Baige (second) 2.9 dB, the other four below 2 dB. The detector can therefore pass only if the corrected limit is 3.0 dB or lower.
+- So nothing is changed except the scale. The limit follows from the quiet years by the same rule, the tests and the decision are the same.
+- The reviewer also found that overlapping candidates were sorted out at 2 dB instead of at the limit, unlike in live use, which can hide reports and
+  lakes. Everything is therefore computed both ways, and **the detector is adopted only if it passes both ways**.
 
-The best score near the place was 5.4 dB at Blatten, 6.4 dB at Mataian, 2.9 to 3.7 dB at Baige (second), Hítardalur, Hapuku and Chilcotin, and below 2 dB at the other four.
-For the two short Sedongpu lakes the only pass came on the last day of the period, and for the first Baige lake it came within a day of the slide.
-
-Why, looked at only after the verdict and only on the Rasuwa lake (design data, 3.9 dB): to the eye the lake is clear on 28 August. The dark area measures 0.11 km² and is 719 m long,
-close to the 0.11 km² and 770 m in public reports. In the elevation model, however, the same pixels lie between 2,864 and 3,089 m. No lake surface does that, so
-image and terrain do not fit together. The range error of this archive (finding 15 in the log) is about 90 m on this orbit, which is wide compared with the
-valley floor. This is a likely cause, not a tested one.
-
-What a next attempt would need: images placed correctly on the terrain (geocoded from ESA's own products), and **new** known lakes for its test, because these ten have now been seen.
+Differences between this text and the code, left as they were: the reach above the lake runs from 300 m to 1.3 km, and is not compared for lakes longer than
+5 km; "70 % of the lake" means 70 % of its testable cells; the test period of Lhende contains the images of 4 to 25 August 2026, which we had seen.
