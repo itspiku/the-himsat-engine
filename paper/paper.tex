@@ -130,7 +130,7 @@ that converts slant range to ground range, and the images behave as if a single 
 observed motion with the opposite sign. In two Alpine areas that had no part in this analysis, pairs whose error changes by at least 1\,m have a larger spread of false motion (1.08 against 0.61\,m at Blatten, 0.92 against 0.74\,m at Piz Scerscen). We could not predict which slopes seem to move, so the
 rule can exclude pairs but not correct them. A second filter needs only the displacements: it drops a pair if the spread of its cells exceeds half their median formal error. With this limit fixed on five other data sets, its
 one test (Khumbu 2026, Lhende 2022--2025) dropped 339 of 481 pairs whose map reverses elsewhere, and 3 of 402 clean ones. It does not work everywhere: at Piz Scerscen it dropped 4 of 341. We recommend pairing only images with the same satellite and slices in this archive,
-and treating motion as real only if it does not reverse. Our own warning software did neither when it raised its false alarms.
+and treating motion as real only if it does not reverse. Our own warning software first did neither. It now pairs only such images, but does not test for reversal, and in the final replay it still raised two false alarms before the Rasuwa failure, both from images in different positions.
 
 \begin{figure}[!htbp]\centering\includegraphics[width=0.55\linewidth]{figures/slices.pdf}
 \caption{False motion in image pairs: spread of apparent displacement across 1\,km cells of steep ground, against the distance between the archive slices of the two images. Each mark is one pair. Five accepted pairs at Blatten have no known slice position and are not shown. Marks are spread
