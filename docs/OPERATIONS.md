@@ -142,8 +142,8 @@ with a new satellite, the command lists the dates it levelled.
 
 ## 9. Known limitations
 
-* Speeds are only measured between images of the same satellite. After a satellite is replaced, an orbit has no
-  speed for the first 12 days and fewer pairs for 36 days.
+* Speeds are only measured between images with the same satellite and slices. After a change of either, an orbit
+  has no speed for the first 12 days and fewer pairs for 36 days.
 
 * Sentinel-1 amplitude offset tracking resolves about 2–5 cm/day over ~1 km² after stacking.
   Slower creep (mm/month) needs the optional InSAR step (section 7). InSAR loses coherence on

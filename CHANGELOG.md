@@ -33,8 +33,9 @@ that produced them.
 - nginx and systemd deployment examples, plus a contributing guide and security policy.
 
 ### Changed
-- Risk model `2026.12-8`: speeds are only measured between images of the same satellite. In the open archive,
-  Sentinel-1A, 1C and 1D images sit up to metres apart on steep slopes, which looked like motion.
+- Risk model `2026.12-8`: speeds are only measured between images with the same satellite and the same
+  cutting of the orbit into slices. In the open archive, other pairs sit metres apart on steep slopes, which looked
+  like motion.
 - Velocity significance tests use each site's measured repeatability as a noise floor and count
   independent acquisitions instead of pairs (risk model `2026.10-7`). In the Rasuwa hindcast this cut
   pre-event false alarms from 15 to 2.
