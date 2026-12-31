@@ -1,0 +1,388 @@
+{
+ "registered": {
+  "limit_db": 5.0,
+  "chosen": {
+   "limit_db": 5.0,
+   "reports": 4,
+   "thousand_km2_years": 5.77,
+   "per_1000km2_year": 0.69,
+   "areas": {
+    "khumbu": {
+     "reports": 0,
+     "thousand_km2_years": 1.95
+    },
+    "lhende": {
+     "reports": 0,
+     "thousand_km2_years": 2.04
+    },
+    "blatten": {
+     "reports": 0,
+     "thousand_km2_years": 0.5
+    },
+    "scerscen": {
+     "reports": 1,
+     "thousand_km2_years": 0.24
+    },
+    "brienz": {
+     "reports": 0,
+     "thousand_km2_years": 0.08
+    },
+    "chamoli": {
+     "reports": 3,
+     "thousand_km2_years": 0.95
+    }
+   },
+   "list": [
+    {
+     "area": "scerscen",
+     "time": "2023-09-17T05:36",
+     "orbit": 66,
+     "lake": 1005,
+     "db": 5.06,
+     "area_m2": 63000,
+     "depth_m": 19.5,
+     "dam": [
+      9.9574,
+      46.3301
+     ],
+     "testable": 0.66
+    },
+    {
+     "area": "chamoli",
+     "time": "2019-10-02T00:42",
+     "orbit": 63,
+     "lake": 653,
+     "db": 5.64,
+     "area_m2": 72000,
+     "depth_m": 117.0,
+     "dam": [
+      79.7348,
+      30.4597
+     ],
+     "testable": 0.68
+    },
+    {
+     "area": "chamoli",
+     "time": "2019-10-09T00:35",
+     "orbit": 165,
+     "lake": 668,
+     "db": 6.04,
+     "area_m2": 64800,
+     "depth_m": 75.0,
+     "dam": [
+      79.6761,
+      30.4586
+     ],
+     "testable": 0.83
+    },
+    {
+     "area": "chamoli",
+     "time": "2020-04-16T12:39",
+     "orbit": 56,
+     "lake": 1997,
+     "db": 5.06,
+     "area_m2": 82800,
+     "depth_m": 94.0,
+     "dam": [
+      79.8243,
+      30.3948
+     ],
+     "testable": 1.0
+    }
+   ]
+  },
+  "table": [
+   {
+    "limit_db": 2.0,
+    "reports": 71,
+    "per_1000km2_year": 12.31
+   },
+   {
+    "limit_db": 2.5,
+    "reports": 44,
+    "per_1000km2_year": 7.63
+   },
+   {
+    "limit_db": 3.0,
+    "reports": 22,
+    "per_1000km2_year": 3.81
+   },
+   {
+    "limit_db": 3.5,
+    "reports": 16,
+    "per_1000km2_year": 2.77
+   },
+   {
+    "limit_db": 4.0,
+    "reports": 13,
+    "per_1000km2_year": 2.25
+   },
+   {
+    "limit_db": 4.5,
+    "reports": 10,
+    "per_1000km2_year": 1.73
+   },
+   {
+    "limit_db": 5.0,
+    "reports": 4,
+    "per_1000km2_year": 0.69
+   },
+   {
+    "limit_db": 5.5,
+    "reports": 3,
+    "per_1000km2_year": 0.52
+   },
+   {
+    "limit_db": 6.0,
+    "reports": 2,
+    "per_1000km2_year": 0.35
+   },
+   {
+    "limit_db": 6.5,
+    "reports": 0,
+    "per_1000km2_year": 0.0
+   },
+   {
+    "limit_db": 7.0,
+    "reports": 0,
+    "per_1000km2_year": 0.0
+   },
+   {
+    "limit_db": 7.5,
+    "reports": 0,
+    "per_1000km2_year": 0.0
+   },
+   {
+    "limit_db": 8.0,
+    "reports": 0,
+    "per_1000km2_year": 0.0
+   },
+   {
+    "limit_db": 8.5,
+    "reports": 0,
+    "per_1000km2_year": 0.0
+   },
+   {
+    "limit_db": 9.0,
+    "reports": 0,
+    "per_1000km2_year": 0.0
+   },
+   {
+    "limit_db": 9.5,
+    "reports": 0,
+    "per_1000km2_year": 0.0
+   },
+   {
+    "limit_db": 10.0,
+    "reports": 0,
+    "per_1000km2_year": 0.0
+   },
+   {
+    "limit_db": 10.5,
+    "reports": 0,
+    "per_1000km2_year": 0.0
+   },
+   {
+    "limit_db": 11.0,
+    "reports": 0,
+    "per_1000km2_year": 0.0
+   },
+   {
+    "limit_db": 11.5,
+    "reports": 0,
+    "per_1000km2_year": 0.0
+   },
+   {
+    "limit_db": 12.0,
+    "reports": 0,
+    "per_1000km2_year": 0.0
+   }
+  ]
+ },
+ "overlaps_at_the_limit": {
+  "limit_db": 5.5,
+  "chosen": {
+   "limit_db": 5.5,
+   "reports": 3,
+   "thousand_km2_years": 5.77,
+   "per_1000km2_year": 0.52,
+   "areas": {
+    "khumbu": {
+     "reports": 0,
+     "thousand_km2_years": 1.95
+    },
+    "lhende": {
+     "reports": 0,
+     "thousand_km2_years": 2.04
+    },
+    "blatten": {
+     "reports": 0,
+     "thousand_km2_years": 0.5
+    },
+    "scerscen": {
+     "reports": 0,
+     "thousand_km2_years": 0.24
+    },
+    "brienz": {
+     "reports": 0,
+     "thousand_km2_years": 0.08
+    },
+    "chamoli": {
+     "reports": 3,
+     "thousand_km2_years": 0.95
+    }
+   },
+   "list": [
+    {
+     "area": "chamoli",
+     "time": "2019-10-02T00:42",
+     "orbit": 63,
+     "lake": 653,
+     "db": 5.64,
+     "area_m2": 72000,
+     "depth_m": 117.0,
+     "dam": [
+      79.7348,
+      30.4597
+     ],
+     "testable": 0.68
+    },
+    {
+     "area": "chamoli",
+     "time": "2019-10-09T00:35",
+     "orbit": 165,
+     "lake": 668,
+     "db": 6.04,
+     "area_m2": 64800,
+     "depth_m": 75.0,
+     "dam": [
+      79.6761,
+      30.4586
+     ],
+     "testable": 0.83
+    },
+    {
+     "area": "chamoli",
+     "time": "2020-04-21T12:47",
+     "orbit": 129,
+     "lake": 1996,
+     "db": 5.83,
+     "area_m2": 67500,
+     "depth_m": 75.0,
+     "dam": [
+      79.8243,
+      30.3948
+     ],
+     "testable": 1.0
+    }
+   ]
+  },
+  "table": [
+   {
+    "limit_db": 2.0,
+    "reports": 71,
+    "per_1000km2_year": 12.31
+   },
+   {
+    "limit_db": 2.5,
+    "reports": 46,
+    "per_1000km2_year": 7.97
+   },
+   {
+    "limit_db": 3.0,
+    "reports": 29,
+    "per_1000km2_year": 5.03
+   },
+   {
+    "limit_db": 3.5,
+    "reports": 20,
+    "per_1000km2_year": 3.47
+   },
+   {
+    "limit_db": 4.0,
+    "reports": 15,
+    "per_1000km2_year": 2.6
+   },
+   {
+    "limit_db": 4.5,
+    "reports": 12,
+    "per_1000km2_year": 2.08
+   },
+   {
+    "limit_db": 5.0,
+    "reports": 7,
+    "per_1000km2_year": 1.21
+   },
+   {
+    "limit_db": 5.5,
+    "reports": 3,
+    "per_1000km2_year": 0.52
+   },
+   {
+    "limit_db": 6.0,
+    "reports": 2,
+    "per_1000km2_year": 0.35
+   },
+   {
+    "limit_db": 6.5,
+    "reports": 1,
+    "per_1000km2_year": 0.17
+   },
+   {
+    "limit_db": 7.0,
+    "reports": 1,
+    "per_1000km2_year": 0.17
+   },
+   {
+    "limit_db": 7.5,
+    "reports": 0,
+    "per_1000km2_year": 0.0
+   },
+   {
+    "limit_db": 8.0,
+    "reports": 0,
+    "per_1000km2_year": 0.0
+   },
+   {
+    "limit_db": 8.5,
+    "reports": 0,
+    "per_1000km2_year": 0.0
+   },
+   {
+    "limit_db": 9.0,
+    "reports": 0,
+    "per_1000km2_year": 0.0
+   },
+   {
+    "limit_db": 9.5,
+    "reports": 0,
+    "per_1000km2_year": 0.0
+   },
+   {
+    "limit_db": 10.0,
+    "reports": 0,
+    "per_1000km2_year": 0.0
+   },
+   {
+    "limit_db": 10.5,
+    "reports": 0,
+    "per_1000km2_year": 0.0
+   },
+   {
+    "limit_db": 11.0,
+    "reports": 0,
+    "per_1000km2_year": 0.0
+   },
+   {
+    "limit_db": 11.5,
+    "reports": 0,
+    "per_1000km2_year": 0.0
+   },
+   {
+    "limit_db": 12.0,
+    "reports": 0,
+    "per_1000km2_year": 0.0
+   }
+  ]
+ }
+}
