@@ -18,8 +18,8 @@ def _result(level_feats):
     return RiskModel().assess("slope", level_feats, 0.9, 0.8)
 
 
-def _prev(level, kind="alert", status="dispatched", issued=T - timedelta(days=1), score=0.5):
-    return Alert(level=level, kind=kind, status=status, issued_at=issued, facts={"score": score})
+def _told(level, status="dispatched", issued=T - timedelta(days=1), score=0.5, days=3):
+    return Alert(level=level, kind="alert", status=status, issued_at=issued, expires_at=issued + timedelta(days=days), facts={"score": score})
 
 
 def test_decide_policy():
@@ -28,12 +28,14 @@ def test_decide_policy():
     static = RiskModel().assess("glacial_lake", {"lake_area_km2": 0.8, "glacier_contact_m": 10,
                                                  "steep_walls_deg": 50}, 0.9, 0.8)
     low = _result({})
-    assert decide(None, high, T) == "alert"
-    assert decide(None, static, T) is None  # static-only: no alert
-    assert decide(_prev("medium"), high, T) == "alert"  # escalation
-    assert decide(_prev("high", score=high.score), high, T) is None  # same level, no worse
-    assert decide(_prev("high"), low, T) == "all_clear"
-    assert decide(_prev("high", status="pending_review"), low, T) is None  # never sent → no all-clear
+    new = decide(high, T, may_send=True)
+    assert (new.kind, new.send) == ("alert", True) and decide(high, T).send is False
+    assert decide(static, T) is None  # static-only: no alert
+    assert decide(high, T, told=_told("medium"), may_send=True).kind == "alert"  # escalation
+    assert decide(high, T, told=_told("high", score=high.score), may_send=True) is None  # same level, no worse
+    assert decide(high, T, told=_told("high", score=0.3), may_send=True) is not None  # materially worse, after the cooldown
+    assert decide(low, T, told=_told("high")).kind == "all_clear"
+    assert decide(low, T, draft=_told("high", status="pending_review")) is None  # never sent: no all-clear
 
 
 def _setup(session):
@@ -97,7 +99,7 @@ def test_medium_alert_waits_for_review(session):
     s = Settings()
     alert = process_assessment(session, site, ra, result, llm=None, settings=s, now=T)
     assert alert.status == "pending_review" and not route.called
-    stats = approve_alert(session, alert, "duty-officer", s)
+    stats = approve_alert(session, alert, "duty-officer", s, now=T)
     assert alert.status == "dispatched" and stats["failed"] == 1  # only the in-area medium subscriber
     d = session.query(Delivery).one()
     assert d.status == "failed" and "500" in d.last_error

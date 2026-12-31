@@ -8,7 +8,7 @@ from xml.sax.saxutils import escape
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from himsat import __version__
 from himsat.alerts.cap import alert_to_cap
@@ -180,7 +180,9 @@ def alerts(aoi: str | None = None, active: bool = False, days: int = Query(30, l
     if aoi:
         q = q.where(Site.aoi_id == aoi)
     if active:
-        q = q.where((Alert.expires_at.is_(None)) | (Alert.expires_at >= now), Alert.kind != "all_clear")
+        later = aliased(Alert)  # an all-clear or a newer warning for the same site ends the older one
+        q = q.where((Alert.expires_at.is_(None)) | (Alert.expires_at >= now), Alert.kind != "all_clear",
+                    ~select(later.id).where(later.site_id == Alert.site_id, later.dispatched_at > Alert.dispatched_at).exists())
     return [_alert_out(a, s) for a, s in db.execute(q)]
 
 
@@ -228,7 +230,8 @@ def alert_detail(uid: str, db: Session = Depends(get_db)) -> AlertOut:
 def alert_cap(uid: str, db: Session = Depends(get_db), settings: Settings = Depends(get_settings_dep)) -> Response:
     a, s = _get_alert(db, uid)
     prev = db.get(Alert, a.supersedes_id) if a.supersedes_id else None
-    refs = f"{settings.alert_sender_name},urn:uuid:{prev.uid},{prev.issued_at.isoformat()}" if prev else None
+    public = prev is not None and prev.dispatched_at is not None
+    refs = f"{settings.alert_sender_name},urn:uuid:{prev.uid},{prev.issued_at.isoformat()}" if public else None
     return Response(alert_to_cap(a, s, settings.alert_sender_name, settings.public_base_url, refs),
                     media_type="application/cap+xml")
 

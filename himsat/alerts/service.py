@@ -1,17 +1,24 @@
 """Alert lifecycle: policy → composition → review/approval → dispatch → delivery tracking.
 
-Alerts are saved first and sent afterwards (:func:`send_due`), one committed delivery at a time. A failing
-gateway or a later error in the same scene therefore never loses an alert or the record of what was sent.
+Two questions decide every step: what have people *received* (:func:`told_warning`), and what is *waiting* for an officer
+(:func:`waiting_draft`)? A draft that nobody received never silences a new danger, and it never counts as a warning that
+needs an all-clear.
+
+Alerts are saved first and sent afterwards (:func:`send_due`). Every message is claimed in the database before it goes out
+and its result is committed at once, so a failing gateway, a crash or a second process can neither lose nor repeat it.
 """
 
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from shapely.geometry import Point
-from sqlalchemy import select
+from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.attributes import flag_modified
 
 from himsat.alerts.channels import ChannelError, Message, get_channels
 from himsat.alerts.compose import compose
@@ -28,9 +35,9 @@ log = logging.getLogger(__name__)
 RANK = {"unknown": -1, "low": 0, "medium": 1, "high": 2}
 COOLDOWN = {"high": timedelta(hours=24), "medium": timedelta(hours=72)}
 EXPIRY = {"high": timedelta(hours=72), "medium": timedelta(days=7), "low": timedelta(days=2)}
-ACTIVE = ("pending_review", "approved", "dispatched")
 CANCEL_HOLD = timedelta(days=7)  # after an officer cancels, new alerts for that site wait for review
-MAX_ATTEMPTS = 8  # per delivery
+RETRY_AFTER = [timedelta(minutes=m) for m in (5, 5, 10, 20, 40, 60)]  # then hourly, as long as the alert is in force
+CLAIM_LOST = timedelta(minutes=10)  # a message still "sending" after this time: its process died
 
 
 def _expired(a: Alert, now: datetime) -> bool:
@@ -45,57 +52,69 @@ def _stayed_dangerous(session: Session, site_id: int, since: datetime, until: da
                for r in rows)
 
 
-def latest_active_alert(session: Session, site_id: int, now: datetime, as_of: datetime | None = None) -> Alert | None:
-    """The alert that a new one is compared with.
-
-    An expired alert counts only while the danger never went away. Otherwise a renewed danger would be
-    compared with an old alert, perhaps one that was never sent, and stay silent.
-    """
-    a = session.scalars(
-        select(Alert).where(Alert.site_id == site_id, Alert.status.in_(ACTIVE))
-        .order_by(Alert.issued_at.desc(), Alert.id.desc()).limit(1)).first()
-    if a is not None and a.kind != "all_clear" and _expired(a, now) and not _stayed_dangerous(
-            session, site_id, a.issued_at, as_of or now):
-        return None
-    return a
+def told_warning(session: Session, site_id: int) -> Alert | None:
+    """The last warning that went out (also if it was cancelled later), unless an all-clear went out after it."""
+    a = session.scalars(select(Alert).where(Alert.site_id == site_id, Alert.dispatched_at.is_not(None))
+                        .order_by(Alert.dispatched_at.desc(), Alert.id.desc()).limit(1)).first()
+    return None if a is None or a.kind == "all_clear" else a
 
 
-def open_warning(session: Session, site_id: int) -> Alert | None:
-    """The last warning people received (cancelled or not) that no all-clear has followed."""
-    rows = session.scalars(select(Alert).where(Alert.site_id == site_id)
-                           .order_by(Alert.issued_at.desc(), Alert.id.desc()))
-    for a in rows:
-        if a.kind == "all_clear" and a.status in ACTIVE:
-            return None
-        if a.kind != "all_clear" and a.dispatched_at is not None:
-            return a
-    return None
+def waiting_draft(session: Session, site_id: int) -> Alert | None:
+    return session.scalars(select(Alert).where(Alert.site_id == site_id, Alert.status == "pending_review")
+                           .order_by(Alert.issued_at.desc(), Alert.id.desc()).limit(1)).first()
 
 
-def decide(prev: Alert | None, result: RiskResult, now: datetime, told: Alert | None = None) -> str | None:
-    """Return the alert kind to issue ('alert' | 'update' | 'all_clear') or None.
+@dataclass(frozen=True)
+class Decision:
+    kind: str  # alert | update | all_clear
+    send: bool  # without review
 
-    ``told`` is the open warning that people received (see :func:`open_warning`).
+
+def decide(result: RiskResult, now: datetime, *, told: Alert | None = None, draft: Alert | None = None, stayed: bool = False,
+           may_send: bool = False) -> Decision | None:
+    """What this assessment calls for.
+
+    ``told``: warning people received; ``draft``: alert waiting for review; ``stayed``: the site was dangerous all the time
+    since ``told``; ``may_send``: policy and evidence allow sending this level without review.
     """
     lvl = result.level
+
+    def worse(than: Alert) -> bool:  # the same level again, materially worse, after the cooldown
+        return now - than.issued_at >= COOLDOWN[lvl] and result.score >= float((than.facts or {}).get("score", 0.0)) + 0.1
+
     if lvl in ("medium", "high") and result.alertable:
-        if prev is None or prev.kind == "all_clear" or RANK[prev.level] < RANK[lvl]:
-            return "alert"
-        if RANK[prev.level] > RANK[lvl]:
-            return "update" if result.evidence_current else None  # de-escalation high → medium
-        if _expired(prev, now):
-            return "update"  # still dangerous when the last alert ran out: renew it
-        prev_score = float(prev.facts.get("score", 0.0))
-        if now - prev.issued_at >= COOLDOWN[lvl] and result.score >= prev_score + 0.1:
-            return "update"  # same level, materially worse, after cooldown
-        return None
+        known = told if told is not None and told.status != "cancelled" else None
+        if known is None or RANK[lvl] > RANK[known.level]:
+            kind = "alert"
+        elif _expired(known, now):
+            kind = "update" if stayed else "alert"
+            may_send = may_send and not stayed  # a renewal is for an officer to decide
+        elif RANK[lvl] < RANK[known.level]:
+            if not result.evidence_current:
+                return None
+            kind, may_send = "update", False
+        elif worse(known):
+            kind = "update"
+        else:
+            return None  # people know, and the warning is still in force
+        waits = draft is not None and draft.kind != "all_clear" and not _expired(draft, now) and RANK[draft.level] >= RANK[lvl]
+        if not may_send and waits and not worse(draft):
+            return None  # an officer already has it on the desk
+        return Decision(kind, may_send)
     # Low, or "potentially dangerous" without any observed change. People who were told to act must hear that it is
-    # over, but missing data are not good news: without recent measurements nothing is withdrawn.
-    told = told or (prev if prev is not None and prev.status == "dispatched" else None)
-    if (told is not None and told.kind != "all_clear" and (prev is None or prev.kind != "all_clear")
-            and RANK[lvl] < RANK[told.level] and result.evidence_current):
-        return "all_clear"
+    # over, but missing data are not good news: without a valid comparison nothing is withdrawn.
+    if told is not None and result.evidence_current and not (draft is not None and draft.kind == "all_clear"):
+        return Decision("all_clear", False)
     return None
+
+
+def _suppress_outdated(session: Session, site_id: int, result: RiskResult, replaced: bool) -> None:
+    """Nobody should approve text that the newest measurements contradict."""
+    danger = result.level in ("medium", "high") and result.alertable
+    for d in session.scalars(select(Alert).where(Alert.site_id == site_id, Alert.status == "pending_review")):
+        if (replaced or (danger and (d.kind == "all_clear" or RANK[d.level] < RANK[result.level]))
+                or (not danger and result.evidence_current and d.kind != "all_clear")):
+            d.status = "suppressed"
 
 
 def _recently_cancelled(session: Session, site_id: int, level: str, when: datetime) -> bool:
@@ -115,42 +134,48 @@ def site_exposures(session: Session, site_id: int) -> list[dict]:
 
 def process_assessment(session: Session, site: Site, assessment: RiskAssessment, result: RiskResult, *,
                        llm: LLMClient | None, settings: Settings | None = None, now: datetime | None = None,
-                       dispatch: bool = True) -> Alert | None:
-    """Create the alert this assessment calls for, if any. It is not sent here: see :func:`send_due`."""
+                       dispatch: bool = True, simulate: bool = False) -> Alert | None:
+    """Create the alert this assessment calls for, if any. It is not sent here: see :func:`send_due`.
+
+    ``simulate`` (hindcasts): an alert that would have gone out without review is marked as sent, so that everything after it
+    happens as it would have in live use.
+    """
     settings = settings or get_settings()
     now = now or utcnow()
-    prev = latest_active_alert(session, site.id, now, assessment.assessed_at)
-    kind = decide(prev, result, now, open_warning(session, site.id))
-    if kind is None:
+    told, draft = told_warning(session, site.id), waiting_draft(session, site.id)
+    may_send = (simulate or (settings.dispatch_enabled and dispatch)) and result.level in settings.auto_dispatch_levels
+    may_send = (may_send and not result.needs_confirmation
+                # old evidence (a new deployment, a worker that was down) is not a current warning
+                and now - assessment.assessed_at <= EXPIRY[result.level]
+                and not _recently_cancelled(session, site.id, result.level, assessment.assessed_at))
+    stayed = told is not None and _stayed_dangerous(session, site.id, told.issued_at, assessment.assessed_at)
+    todo = decide(result, now, told=told, draft=draft, stayed=stayed, may_send=may_send)
+    _suppress_outdated(session, site.id, result, replaced=todo is not None)
+    if todo is None:
         return None
     exposures = site_exposures(session, site.id)
     facts = build_facts(
-        alert_kind=kind, level=result.level, previous_level=prev.level if prev else None, site=site,
+        alert_kind=todo.kind, level=result.level, previous_level=told.level if told else None, site=site,
         reasons=result.reasons, exposures=exposures, evidence_time=assessment.assessed_at,
         needs_confirmation=result.needs_confirmation, hotline=settings.emergency_hotline,
         base_url=settings.public_base_url)
     comp = compose(facts, llm, languages=tuple(settings.llm_languages))
-    renewal = kind == "update" and prev is not None and _expired(prev, now) and result.level == prev.level
-    auto = (settings.dispatch_enabled and dispatch and result.level in settings.auto_dispatch_levels
-            and not result.needs_confirmation and kind != "all_clear" and not renewal
-            # old evidence (a new deployment, a worker that was down) is not a current warning
-            and now - assessment.assessed_at <= EXPIRY[result.level]
-            and not _recently_cancelled(session, site.id, result.level, assessment.assessed_at))
-    for old in session.scalars(select(Alert).where(Alert.site_id == site.id, Alert.status == "pending_review")):
-        old.status = "suppressed"  # replaced by this newer one: nobody should approve outdated text
+    replaces = told or draft
     alert = Alert(
-        site_id=site.id, assessment_id=assessment.id, level=result.level, kind=kind,
-        status="approved" if auto else "pending_review", issued_at=assessment.assessed_at, created_at=now,
+        site_id=site.id, assessment_id=assessment.id, level=result.level, kind=todo.kind,
+        status="approved" if todo.send else "pending_review", issued_at=assessment.assessed_at, created_at=now,
         expires_at=assessment.assessed_at + EXPIRY[result.level],
-        approved_by="policy:auto" if auto else None, approved_at=now if auto else None,
+        approved_by="policy:auto" if todo.send else None, approved_at=now if todo.send else None,
         generator=comp.generator, validation=comp.validation,
         facts={**facts.to_dict(), "score": result.score, "hazard": result.hazard, "exposure": result.exposure,
                "confidence": result.confidence},
-        supersedes_id=prev.id if prev else None, **comp.texts,
+        supersedes_id=replaces.id if replaces else None, **comp.texts,
     )
+    if todo.send and simulate:
+        alert.status, alert.dispatched_at, alert.approved_by = "dispatched", now, "policy:auto (simulated)"
     session.add(alert)
     session.flush()
-    log.warning("ALERT %s %s %s for %s (%s) via %s", alert.id, kind, result.level.upper(), site.code, alert.status,
+    log.warning("ALERT %s %s %s for %s (%s) via %s", alert.id, todo.kind, result.level.upper(), site.code, alert.status,
                 comp.generator)
     return alert
 
@@ -199,78 +224,128 @@ def _message_for(alert: Alert, lang: str, cap_url: str) -> Message:
     return Message(subject, text, sms, payload)
 
 
-def dispatch_alert(session: Session, alert: Alert, settings: Settings | None = None, *,
-                   only_failed: bool = False) -> dict:
-    """Send an approved alert to all matching subscribers. Idempotent per (alert, subscriber, channel).
+def _messages(sub: Subscriber) -> list[tuple[str, str, str]]:
+    """(name of the delivery, channel, language). Two languages by SMS are two messages, each repeated on its own."""
+    out = []
+    for ch in sub.channels or []:
+        if ch == "sms" and sub.language == "both":
+            out += [("sms:ne", "sms", "ne"), ("sms:en", "sms", "en")]
+        else:
+            out.append((ch, ch, sub.language))
+    return out
 
-    Every delivery is committed at once, so an error later on cannot make the system forget it and send it twice.
-    ``only_failed`` repeats failed deliveries and contacts nobody new.
+
+def _claim(session: Session, alert_id: int, sub_id: int, name: str, now: datetime, only_failed: bool, force: bool) -> Delivery | None:
+    """Reserve one message for this process, or None if it is sent, being sent, or not due yet."""
+    d = session.scalars(select(Delivery).where(Delivery.alert_id == alert_id, Delivery.subscriber_id == sub_id,
+                                               Delivery.channel == name).execution_options(populate_existing=True)).first()
+    if d is None:
+        if only_failed:
+            return None
+        d = Delivery(alert_id=alert_id, subscriber_id=sub_id, channel=name, status="sending", attempts=1, updated_at=now)
+        session.add(d)
+        try:
+            session.commit()
+        except IntegrityError:  # another process was faster
+            session.rollback()
+            return None
+        return d
+    waited = now - d.updated_at
+    due = {"sent": False, "sending": waited >= CLAIM_LOST, "pending": True,
+           "failed": force or waited >= RETRY_AFTER[min(max(d.attempts, 1), len(RETRY_AFTER)) - 1]}.get(d.status, False)
+    if not due:
+        return None
+    got = session.execute(update(Delivery).where(Delivery.id == d.id, Delivery.status == d.status, Delivery.attempts == d.attempts)
+                          .values(status="sending", attempts=d.attempts + 1, updated_at=now)
+                          .execution_options(synchronize_session=False)).rowcount
+    session.commit()
+    if got != 1:
+        return None
+    session.refresh(d)
+    return d
+
+
+def dispatch_alert(session: Session, alert: Alert, settings: Settings | None = None, *, only_failed: bool = False,
+                   force: bool = False, now: datetime | None = None) -> dict:
+    """Send an approved alert to all matching subscribers. Nobody gets the same message twice.
+
+    ``only_failed`` repeats failed deliveries and contacts nobody new; ``force`` does so without waiting for the next try.
     """
     settings = settings or get_settings()
     if alert.status not in ("approved", "dispatched"):
         raise ValueError(f"alert {alert.id} is {alert.status}, not approved")
-    site = session.get(Site, alert.site_id)
+    alert_id, site = alert.id, session.get(Site, alert.site_id)
     channels = get_channels(settings)
     cap_url = f"{settings.public_base_url.rstrip('/')}/api/alerts/{alert.uid}/cap.xml"
     stats = {"sent": 0, "failed": 0, "skipped": 0}
+
+    def status() -> str | None:
+        return session.scalar(select(Alert.status).where(Alert.id == alert_id))
+
     for sub in select_recipients(session, alert, site):
-        for ch_name in sub.channels or []:
+        for name, ch_name, lang in _messages(sub):
             ch = channels.get(ch_name)
             to = {"sms": sub.phone, "email": sub.email, "webhook": sub.webhook_url}.get(ch_name)
             if ch is None or not to or not getattr(ch, "available", False):
                 stats["skipped"] += 1
                 continue
-            d = session.scalars(select(Delivery).where(Delivery.alert_id == alert.id, Delivery.subscriber_id == sub.id,
-                                                       Delivery.channel == ch_name)).first()
-            if only_failed and (d is None or d.status != "failed" or d.attempts >= MAX_ATTEMPTS):
-                continue
+            if status() not in ("approved", "dispatched"):
+                log.warning("alert %s was cancelled while it was being sent", alert_id)
+                break
+            d = _claim(session, alert_id, sub.id, name, now or utcnow(), only_failed, force)
             if d is None:
-                d = Delivery(alert_id=alert.id, subscriber_id=sub.id, channel=ch_name, status="pending", attempts=0)
-                session.add(d)
-            if d.status == "sent":
                 continue
-            d.attempts += 1
             try:
-                if ch_name == "sms" and sub.language == "both":
-                    ref = ch.send(to, _message_for(alert, "ne", cap_url))
-                    ch.send(to, _message_for(alert, "en", cap_url))
-                else:
-                    ref = ch.send(to, _message_for(alert, sub.language, cap_url))
-                d.status, d.provider_ref, d.sent_at, d.last_error = "sent", str(ref)[:200], utcnow(), None
+                ref = ch.send(to, _message_for(alert, lang, cap_url))
+                d.status, d.provider_ref, d.sent_at, d.last_error = "sent", str(ref)[:200], now or utcnow(), None
                 stats["sent"] += 1
             except Exception as e:  # one subscriber's problem must never stop the others
-                d.status, d.last_error = "failed", f"{'' if isinstance(e, ChannelError) else type(e).__name__ + ': '}{e}"[:1000]
+                d.status = "failed"
+                d.last_error = f"{'' if isinstance(e, ChannelError) else type(e).__name__ + ': '}{e}"[:1000]
                 stats["failed"] += 1
-                log.error("delivery failed alert=%s sub=%s ch=%s: %s", alert.id, sub.id, ch_name, d.last_error)
+                log.error("delivery failed alert=%s sub=%s %s: %s", alert_id, sub.id, name, d.last_error)
+            d.updated_at = now or utcnow()
+            flag_modified(d, "updated_at")  # written even if equal: the column's own default would put in another clock
             session.commit()
-    alert.status = "dispatched"
-    alert.dispatched_at = alert.dispatched_at or utcnow()
+    reached = session.scalar(select(func.count()).select_from(Delivery).where(Delivery.alert_id == alert_id, Delivery.status == "sent"))
+    first = func.coalesce(Alert.dispatched_at, now or utcnow())
+    done = session.execute(update(Alert).where(Alert.id == alert_id, Alert.status.in_(("approved", "dispatched")))
+                           .values(status="dispatched", dispatched_at=first).execution_options(synchronize_session=False)).rowcount
+    if not done and reached:  # cancelled in the meantime, but some people know about it
+        session.execute(update(Alert).where(Alert.id == alert_id).values(dispatched_at=first).execution_options(synchronize_session=False))
     session.commit()
-    log.info("dispatched alert %s: %s", alert.id, stats)
+    session.refresh(alert)
+    log.info("dispatched alert %s: %s", alert_id, stats)
     return stats
 
 
-def send_due(db_url: str | None = None, settings: Settings | None = None, now: datetime | None = None) -> dict:
+def send_due(db_url: str | None = None, settings: Settings | None = None, now: datetime | None = None, force: bool = False) -> dict:
     """Send every approved alert that has not gone out, and repeat failed deliveries of alerts still in force.
 
-    Runs after each scene and between monitoring cycles. Each alert has its own transaction.
+    Runs after each scene and between monitoring cycles. Each alert has its own transaction. A warning is not repeated once
+    something newer has gone out for the same site.
     """
     settings = settings or get_settings()
     total = {"sent": 0, "failed": 0, "skipped": 0}
     if not settings.dispatch_enabled:
         return total
-    now = now or utcnow()
+    at = now or utcnow()
     with session_scope(db_url) as s:
-        due = [(a.id, False) for a in s.scalars(select(Alert).where(Alert.status == "approved").order_by(Alert.id))
-               if not _expired(a, now)]
-        replaced = select(Alert.supersedes_id).where(Alert.supersedes_id.is_not(None), Alert.status == "dispatched")
-        due += [(a.id, True) for a in s.scalars(select(Alert).where(
-            Alert.status == "dispatched", Alert.id.not_in(replaced), Alert.id.in_(select(Delivery.alert_id).where(
-                Delivery.status == "failed", Delivery.attempts < MAX_ATTEMPTS))).order_by(Alert.id)) if not _expired(a, now)]
+        due = []
+        for a in s.scalars(select(Alert).where(Alert.status == "approved").order_by(Alert.id)):
+            if _expired(a, at):
+                a.status = "suppressed"
+                log.error("alert %s ran out before it could be sent", a.id)
+            else:
+                due.append((a.id, False))
+        latest = dict(s.execute(select(Alert.site_id, func.max(Alert.dispatched_at)).group_by(Alert.site_id)).all())
+        open_ = select(Delivery.alert_id).where(Delivery.status.in_(("failed", "sending", "pending")))
+        due += [(a.id, True) for a in s.scalars(select(Alert).where(Alert.status == "dispatched", Alert.id.in_(open_)).order_by(Alert.id))
+                if not _expired(a, at) and a.dispatched_at >= latest[a.site_id]]
     for alert_id, only_failed in due:
         try:
             with session_scope(db_url) as s:
-                stats = dispatch_alert(s, s.get(Alert, alert_id), settings, only_failed=only_failed)
+                stats = dispatch_alert(s, s.get(Alert, alert_id), settings, only_failed=only_failed, force=force, now=now)
             total = {k: total[k] + stats[k] for k in total}
         except Exception:
             log.exception("sending alert %s failed", alert_id)
@@ -278,20 +353,32 @@ def send_due(db_url: str | None = None, settings: Settings | None = None, now: d
     return total
 
 
-def approve_alert(session: Session, alert: Alert, user: str, settings: Settings | None = None) -> dict:
+def approve_alert(session: Session, alert: Alert, user: str, settings: Settings | None = None, now: datetime | None = None) -> dict:
+    at = now or utcnow()
     if alert.status != "pending_review":
         raise ValueError(f"alert {alert.id} is {alert.status}")
-    alert.status, alert.approved_by, alert.approved_at = "approved", user, utcnow()
+    if _expired(alert, at):
+        if alert.kind != "all_clear":
+            raise ValueError(f"alert {alert.id} ran out on {alert.expires_at:%Y-%m-%d %H:%M} UTC: its evidence is too old to be sent")
+        alert.expires_at = at + EXPIRY["low"]
+        session.flush()
+    got = session.execute(update(Alert).where(Alert.id == alert.id, Alert.status == "pending_review")
+                          .values(status="approved", approved_by=user, approved_at=at)
+                          .execution_options(synchronize_session=False)).rowcount
+    session.commit()
+    session.refresh(alert)
+    if got != 1:
+        raise ValueError(f"alert {alert.id} is {alert.status}")
     settings = settings or get_settings()
     if settings.dispatch_enabled:
-        return dispatch_alert(session, alert, settings)
+        return dispatch_alert(session, alert, settings, now=now)
     return {"sent": 0, "failed": 0, "skipped": 0, "note": "dispatch disabled"}
 
 
 def cancel_alert(session: Session, alert: Alert, user: str) -> None:
+    """People who already received it keep it: ``dispatched_at`` stays, so an all-clear will follow."""
     if alert.status == "cancelled":
         return
-    # an alert that already went out keeps ``dispatched_at``: people know about it, so an all-clear will follow
     alert.status = "cancelled"
     alert.approved_by = alert.approved_by or user
     session.flush()

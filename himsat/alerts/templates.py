@@ -36,7 +36,7 @@ def render(f: AlertFacts) -> dict[str, str]:
         kind = P.SITE_KIND.get(f.site_kind, {}).get(lang, f.site_kind)
         hazard = f.hazard_en if lang == "en" else f.hazard_ne
         if f.alert_kind == "all_clear":
-            title = (f"{level}: risk reduced at {site}" if lang == "en" else f"{level}: {site} को जोखिम घटेको छ")
+            title = (f"Warning ended for {site} ({level})" if lang == "en" else f"{site} को चेतावनी समाप्त ({level})")
             body = "\n".join([
                 P.ALL_CLEAR[lang].format(site=site, level=level),
                 P.FOOTER[lang].format(hotline=P.ne_digits(f.hotline) if lang == "ne" else f.hotline),

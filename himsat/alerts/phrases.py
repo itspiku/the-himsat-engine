@@ -118,8 +118,10 @@ ACTION = {
 }
 
 ALL_CLEAR = {
-    "en": "Risk at {site} has decreased to {level}. Continue to follow local authority guidance.",
-    "ne": "{site} को जोखिम घटेर {level} मा झरेको छ। स्थानीय प्रशासनको निर्देशन पालना गरिरहनुहोस्।",
+    "en": "The satellites no longer see the change that led to the warning for {site}. Its level is now {level}. "
+          "Continue to follow local authority guidance.",
+    "ne": "{site} मा चेतावनीको कारण बनेको परिवर्तन स्याटेलाइटले अहिले देखेको छैन। अहिलेको स्तर {level} हो। "
+          "स्थानीय प्रशासनको निर्देशन पालना गरिरहनुहोस्।",
 }
 
 ARRIVAL = {

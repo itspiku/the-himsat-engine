@@ -118,6 +118,14 @@ class Settings(BaseSettings):
             return [x.strip() for x in s.split(",") if x.strip()]
         return v
 
+    @field_validator("auto_dispatch_levels")
+    @classmethod
+    def _known_levels(cls, v: list[str]) -> list[str]:
+        out = [x.lower() for x in v]
+        if bad := set(out) - {"low", "medium", "high"}:  # a typing error must not switch off automatic warnings silently
+            raise ValueError(f"unknown level(s) {sorted(bad)}: use low, medium or high")
+        return out
+
     @model_validator(mode="after")
     def _database_beside_data(self) -> Settings:
         if not self.database_url:

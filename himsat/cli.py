@@ -309,10 +309,10 @@ def alerts_cancel(alert_id: int, user: str = typer.Option(...)) -> None:
 
 @alerts_app.command("retry")
 def alerts_retry() -> None:
-    """Repeat failed deliveries of alerts that are still in force (`himsat watch` also does this)."""
+    """Repeat failed deliveries of alerts still in force now, without waiting (`himsat watch` repeats them by itself)."""
     from himsat.alerts.service import send_due
 
-    console.print(send_due())
+    console.print(send_due(force=True))
 
 
 # --- subscribers ------------------------------------------------------------------------------
