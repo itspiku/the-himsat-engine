@@ -574,14 +574,14 @@ function renderMoment(): void {
   const counts: Record<string, number> = {};
   fc.features.forEach((f) => (counts[f.properties.level] = (counts[f.properties.level] ?? 0) + 1));
   const issued = r.alerts.filter((a) => Date.parse(a.available_at) <= now);
-  const before = ev ? r.alerts.filter((a) => Date.parse(a.available_at) < ev) : [];
+  const before = ev ? r.alerts.filter((a) => a.kind === "alert" && Date.parse(a.available_at) < ev) : [];  // updates and all-clears are not new alerts
   const focus = r.focus_sites.map((c) => fc.features.find((f) => f.properties.code === c)?.properties).filter((p) => p !== undefined);
   const lead = (a: HindcastReport["alerts"][number]): string => {
     if (a.lead_time_h === null) return "";
     if (a.lead_time_h < 0) return `${fmtSpan(-a.lead_time_h)} ${t("afterEvent")}`;
     const km = r.sites.find((x) => x.code === a.site)?.distance_to_event_km ?? null;
     const warning = km !== null && km <= 2 && a.lead_time_h <= 720;  // the same rule as in the report
-    return `${fmtSpan(a.lead_time_h)} ${t("beforeEvent")}${warning ? "" : `, ${t("elsewhere")}`}`;
+    return `${fmtSpan(a.lead_time_h)} ${t("beforeEvent")}${warning || a.kind === "all_clear" ? "" : `, ${t("elsewhere")}`}`;
   };
   $<HTMLInputElement>("#slider").value = String(S.hcIndex);
   $("#play").textContent = S.playing ? t("pause") : t("play");
