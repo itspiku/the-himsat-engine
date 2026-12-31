@@ -18,6 +18,7 @@ export interface ChartOpts {
   eventLabel?: string;
   zeroLine?: boolean;
   fmt?: (v: number) => string;
+  fmtTick?: (v: number) => string;
   fmtT?: (t: number) => string;
   step?: boolean;
   tableLabel?: string;
@@ -40,6 +41,9 @@ function niceTicks(lo: number, hi: number, n = 4): number[] {
   for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-9; v += step) out.push(+v.toFixed(10));
   return out;
 }
+
+const esc = (s: string): string =>
+  s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 export function lineChart(container: HTMLElement, pts: Point[], o: ChartOpts): void {
   container.innerHTML = "";
@@ -83,10 +87,13 @@ export function lineChart(container: HTMLElement, pts: Point[], o: ChartOpts): v
   const y = (v: number) => m.t + (1 - (v - lo) / (hi - lo)) * (H - m.t - m.b);
 
   const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": o.title, class: "chart-svg" });
-  for (const v of niceTicks(lo, hi)) {
+  const ticks = niceTicks(lo, hi);
+  // steps of 0.5 need a decimal even where the values are shown as whole numbers
+  const fine = o.fmtTick && new Set(ticks.map(fmt)).size < ticks.length;
+  for (const v of ticks) {
     svg.appendChild(el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), class: v === 0 ? "axis" : "grid" }));
     const tx = el("text", { x: m.l - 6, y: y(v) + 3, class: "tick", "text-anchor": "end" });
-    tx.textContent = fmt(v);
+    tx.textContent = fine ? o.fmtTick!(v) : fmt(v);
     svg.appendChild(tx);
   }
   // time ticks: first / middle / last
@@ -128,7 +135,7 @@ export function lineChart(container: HTMLElement, pts: Point[], o: ChartOpts): v
   const tbl = document.createElement("details");
   tbl.className = "chart-data";
   const rows = pts.map((p) => `<tr><td>${fmtT(p.t)}</td><td>${fmt(p.v)}${p.se ? ` ±${fmt(p.se)}` : ""}</td>${
-    p.label ? `<td>${p.label}</td>` : ""}</tr>`).join("");
+    p.label ? `<td>${esc(p.label)}</td>` : ""}</tr>`).join("");
   tbl.innerHTML = `<summary>${o.tableLabel ?? "Data"}</summary><table class="tbl"><tbody>${rows}</tbody></table>`;
   fig.append(svg, tip, tbl);
   const show = (clientX: number) => {
@@ -143,7 +150,7 @@ export function lineChart(container: HTMLElement, pts: Point[], o: ChartOpts): v
     cross.setAttribute("visibility", "visible");
     focus.setAttribute("visibility", "visible");
     tip.hidden = false;
-    tip.innerHTML = `<b>${fmt(best.v)}${o.unit ? " " + o.unit : ""}</b>${best.se ? ` ±${fmt(best.se)}` : ""}<br><span>${fmtT(best.t)}</span>${best.label ? `<br><span>${best.label}</span>` : ""}`;
+    tip.innerHTML = `<b>${fmt(best.v)}${o.unit ? " " + o.unit : ""}</b>${best.se ? ` ±${fmt(best.se)}` : ""}<br><span>${fmtT(best.t)}</span>${best.label ? `<br><span>${esc(best.label)}</span>` : ""}`;
     const px = (x(best.t) / W) * r.width;
     tip.style.left = `${Math.min(Math.max(px, 60), r.width - 60)}px`;
   };

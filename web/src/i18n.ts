@@ -8,7 +8,24 @@ const STRINGS = {
   admin: { en: "Admin", ne: "प्रशासन" },
   alerts: { en: "Alerts", ne: "सूचनाहरू" },
   activeAlerts: { en: "Active alerts", ne: "सक्रिय सूचनाहरू" },
-  noAlerts: { en: "No active alerts.", ne: "अहिले कुनै सक्रिय सूचना छैन।" },
+  noAlerts: { en: "No active alerts. This does not mean that there is no danger.", ne: "अहिले कुनै सक्रिय सूचना छैन। यसको अर्थ खतरा छैन भन्ने होइन।" },
+  lowNote: {
+    en: "“Low” means that the satellites saw no sign of danger. It does not mean safe: before the collapse of 26 August 2026 the source was rated Low, and HimSat gave no warning.",
+    ne: "“न्यून” भनेको स्याटेलाइटले खतराको संकेत देखेन भन्ने हो, सुरक्षित छ भन्ने होइन। २६ अगस्ट २०२६ को घटनाअघि त्यसको स्रोतलाई न्यून भनिएको थियो र हिमस्याटले चेतावनी दिएको थिएन।",
+  },
+  lastCheck: { en: "Last completed check", ne: "पछिल्लो पूरा भएको जाँच" },
+  notRunning: {
+    en: "Monitoring is not up to date. No alerts here does not mean no danger.",
+    ne: "अनुगमन अद्यावधिक छैन। यहाँ सूचना नहुनुको अर्थ खतरा छैन भन्ने होइन।",
+  },
+  noServer: {
+    en: "The server cannot be reached. What you see here may be out of date.",
+    ne: "सर्भरसँग सम्पर्क हुन सकेन। यहाँ देखिएको जानकारी पुरानो हुन सक्छ।",
+  },
+  never: { en: "never", ne: "कहिल्यै भएको छैन" },
+  retry: { en: "Try again", ne: "फेरि प्रयास गर्नुहोस्" },
+  more: { en: "more", ne: "थप" },
+  evidence: { en: "Image of", ne: "तस्बिरको समय" },
   sites: { en: "Monitored sites", ne: "अनुगमित स्थलहरू" },
   site: { en: "Site", ne: "स्थल" },
   about: { en: "About", ne: "बारेमा" },
@@ -42,9 +59,10 @@ const STRINGS = {
   slopeScore: { en: "Motion score / alarm threshold", ne: "चालको अंक / चेतावनी सीमा" },
   slopeChangeScore: { en: "Surface change score / threshold", ne: "सतह परिवर्तनको अंक / सीमा" },
   slopeNote: {
-    en: "Experimental. Only metres of motion or large surface changes are visible, false alarms are common, and a quiet slope is not a safe slope.",
-    ne: "परीक्षणमा छ। केही मिटरको चाल वा ठूलो सतह परिवर्तन मात्र देखिन्छ, गलत संकेत धेरै हुन्छन्, र शान्त देखिएको भिरालो सुरक्षित हुन्छ भन्ने छैन।",
+    en: "Experimental. In tests on past failures this layer missed every one that could test it. False alarms are common, and a quiet slope is not a safe slope.",
+    ne: "परीक्षणमा छ। विगतका पहिरोमा गरिएका परीक्षणमा यो तहले जाँच्न मिल्ने एउटै पनि पहिरो पहिल्यै देखाउन सकेन। गलत संकेत धेरै हुन्छन्, र शान्त देखिएको भिरालो सुरक्षित हुन्छ भन्ने छैन।",
   },
+  lastLook: { en: "Last image", ne: "पछिल्लो तस्बिर" },
   changes: { en: "Recent surface changes", ne: "हालैका सतह परिवर्तन" },
   potentiallyDangerous: { en: "Potentially dangerous (no recent change observed)", ne: "सम्भावित खतरनाक (हालै परिवर्तन देखिएको छैन)" },
   issued: { en: "Issued", ne: "जारी" },
@@ -62,8 +80,8 @@ const STRINGS = {
     ne: "यो स्याटेलाइटमा आधारित स्वचालित पूर्वचेतावनी हो। सधैं स्थानीय प्रशासनको निर्देशन पालना गर्नुहोस्।",
   },
   aboutText: {
-    en: "HimSat watches Himalayan glaciers, glacial lakes and steep ice/rock slopes with free Copernicus Sentinel-1 radar (sees through clouds) and Sentinel-2 optical images. It maps lakes, measures how fast ice and rock are moving, detects fresh landslide and avalanche scars, traces the downstream flood path, and issues bilingual alerts when observed change makes a site dangerous.",
-    ne: "हिमस्याटले निःशुल्क कोपर्निकस सेन्टिनेल-१ राडार (बादल छेडेर हेर्न सक्ने) र सेन्टिनेल-२ तस्बिर प्रयोग गरी हिमालका हिमनदी, हिमताल र ठाडा हिउँ-चट्टानका भिरहरूको अनुगमन गर्छ। यसले ताल नक्साङ्कन, हिउँ र चट्टानको गति मापन, नयाँ पहिरो पहिचान, बाढीको बाटो र तल्लो तटीय जोखिम विश्लेषण गरी खतरा देखिँदा नेपाली र अङ्ग्रेजीमा सूचना जारी गर्छ।",
+    en: "HimSat watches Himalayan glaciers, glacial lakes and steep ice/rock slopes with free Copernicus Sentinel-1 radar (sees through clouds) and Sentinel-2 optical images. It maps lakes, measures how fast ice and rock are moving, detects fresh landslide and avalanche scars, traces the downstream flood path, and issues bilingual alerts when observed change makes a site dangerous. It cannot see every danger: it gave no warning before the Rasuwa event of 26 August 2026. No alert does not mean safe.",
+    ne: "हिमस्याटले निःशुल्क कोपर्निकस सेन्टिनेल-१ राडार (बादल छेडेर हेर्न सक्ने) र सेन्टिनेल-२ तस्बिर प्रयोग गरी हिमालका हिमनदी, हिमताल र ठाडा हिउँ-चट्टानका भिरहरूको अनुगमन गर्छ। यसले ताल नक्साङ्कन, हिउँ र चट्टानको गति मापन, नयाँ पहिरो पहिचान, बाढीको बाटो र तल्लो तटीय जोखिम विश्लेषण गरी खतरा देखिँदा नेपाली र अङ्ग्रेजीमा सूचना जारी गर्छ। यसले सबै खतरा देख्न सक्दैन: २६ अगस्ट २०२६ को रसुवा घटनाअघि यसले चेतावनी दिएको थिएन। सूचना नहुनुको अर्थ सुरक्षित छ भन्ने होइन।",
   },
   apiKey: { en: "Admin API key", ne: "प्रशासन API कुञ्जी" },
   reviewQueue: { en: "Alerts waiting for review", ne: "समीक्षाको पर्खाइमा रहेका सूचनाहरू" },
@@ -80,23 +98,51 @@ const STRINGS = {
   evaluation: { en: "Evaluation", ne: "मूल्याङ्कन" },
   warnedYes: { en: "Warned before the event", ne: "घटनाअघि चेतावनी दिइयो" },
   warnedNo: { en: "No warning near the source before the event", ne: "घटनाअघि स्रोत नजिक चेतावनी दिइएन" },
-  otherAlerts: { en: "Other pre-event alerts (to review)", ne: "घटनाअघिका अन्य सूचना (समीक्षा आवश्यक)" },
-  detectedAfter: { en: "First change seen near the source", ne: "स्रोत नजिक पहिलो परिवर्तन देखियो" },
-  earlierPasses: { en: "earlier images with a similar change", ne: "यस्तै परिवर्तन देखिएका अघिल्ला तस्बिर" },
-  hoursAfter: { en: "h after", ne: "घण्टापछि" },
+  otherAlerts: { en: "Alerts at other sites before the event (probably false)", ne: "घटनाअघि अन्य स्थलका सूचना (सम्भवतः गलत)" },
+  autoSent: { en: "HIGH alerts are sent without review by default", ne: "उच्च जोखिमका सूचना पूर्वनिर्धारित रूपमा समीक्षाबिना पठाइन्छन्" },
+  elsewhere: { en: "at another site: probably a false alarm", ne: "अर्कै स्थलमा: सम्भवतः गलत सूचना" },
+  firstAlertAfter: { en: "First alert after the event", ne: "घटनापछिको पहिलो सूचना" },
+  days: { en: "days", ne: "दिन" },
+  hours: { en: "h", ne: "घण्टा" },
+  detectedAfter: { en: "First image with a change near the source", ne: "स्रोत नजिक परिवर्तन देखिएको पहिलो तस्बिर" },
+  earlierPasses: { en: "Earlier images with a similar change", ne: "यस्तै परिवर्तन देखिएका अघिल्ला तस्बिर" },
+  hoursAfter: { en: "h after the event", ne: "घण्टापछि" },
   hoursBefore: { en: "h before", ne: "घण्टाअघि" },
   dataTable: { en: "Show data", ne: "तथ्याङ्क हेर्नुहोस्" },
   searchSites: { en: "Search sites by name or code", ne: "नाम वा कोडले स्थल खोज्नुहोस्" },
   flowPath: { en: "Flood path (selected site)", ne: "बाढीको बाटो (छानिएको स्थल)" },
   exposedPlace: { en: "Place at risk, with arrival time", ne: "जोखिममा रहेको स्थान र पुग्ने समय" },
   eventSource: { en: "Event source", ne: "घटनाको स्रोत" },
-  radarChange: { en: "Radar-detected surface change", ne: "राडारले देखाएको सतह परिवर्तन" },
+  radarChange: { en: "Surface change (radar or optical)", ne: "सतह परिवर्तन (राडार वा अप्टिकल)" },
+  approveSure: { en: "Send this alert to all matching subscribers now?", ne: "यो सूचना सम्बन्धित सबैलाई अहिले नै पठाउने हो?" },
+  sentOk: { en: "sent", ne: "पठाइयो" },
+  sentFailed: { en: "failed", ne: "असफल" },
+  sentSkipped: { en: "skipped (channel not set up)", ne: "छोडियो (माध्यम तयार छैन)" },
+  sentNobody: { en: "The alert reached NOBODY. Warn people another way.", ne: "सूचना कसैलाई पुगेन। अर्को माध्यमबाट सचेत गराउनुहोस्।" },
+  fName: { en: "Name", ne: "नाम" },
+  fOrg: { en: "Organisation type", ne: "संस्थाको प्रकार" },
+  fLang: { en: "Language", ne: "भाषा" },
+  fPhone: { en: "Phone (SMS)", ne: "फोन (एसएमएस)" },
+  fEmail: { en: "E-mail", ne: "इमेल" },
+  fHook: { en: "Webhook address", ne: "वेबहुक ठेगाना" },
+  fLevel: { en: "Lowest level to receive", ne: "प्राप्त गर्ने न्यूनतम स्तर" },
   noMatch: { en: "No matching sites.", ne: "मिल्ने स्थल भेटिएन।" },
   kind_glacial_lake: { en: "Glacial lake", ne: "हिमताल" },
   kind_glacier: { en: "Glacier", ne: "हिमनदी" },
   kind_slope: { en: "Unstable ice/rock slope", ne: "अस्थिर हिउँ-चट्टान भिर" },
   kind_barrier_lake: { en: "Landslide-dammed lake", ne: "पहिरोले थुनिएको ताल" },
   kind_landslide: { en: "Landslide / mass movement", ne: "पहिरो" },
+  kind_town: { en: "Town", ne: "सहर" },
+  kind_settlement: { en: "Settlement", ne: "बस्ती" },
+  kind_hydropower: { en: "Hydropower plant", ne: "जलविद्युत आयोजना" },
+  kind_dam: { en: "Dam or weir", ne: "बाँध" },
+  kind_border_crossing: { en: "Border crossing", ne: "नाका" },
+  kind_bridge: { en: "Bridge", ne: "पुल" },
+  kind_school: { en: "School", ne: "विद्यालय" },
+  kind_health: { en: "Health facility", ne: "स्वास्थ्य संस्था" },
+  kind_tourism: { en: "Lodge or hotel", ne: "होटल/लज" },
+  kind_police: { en: "Police post", ne: "प्रहरी चौकी" },
+  kind_government: { en: "Government office", ne: "सरकारी कार्यालय" },
 } as const;
 
 export type Key = keyof typeof STRINGS;
@@ -136,14 +182,30 @@ export function num(v: number | null | undefined, digits = 0): string {
   return lang === "ne" ? s.replace(/[0-9]/g, (d) => NE_DIGITS[Number(d)]) : s;
 }
 
+// Written out here because many browsers have no Nepali locale and would mix in English month names.
+const MONTHS: Record<Lang, string[]> = {
+  en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+  ne: ["जनवरी", "फेब्रुअरी", "मार्च", "अप्रिल", "मे", "जुन", "जुलाई", "अगस्ट", "सेप्टेम्बर", "अक्टोबर", "नोभेम्बर", "डिसेम्बर"],
+};
+const NPT_MS = (5 * 60 + 45) * 60_000;
+const digits = (s: string): string => (lang === "ne" ? s.replace(/[0-9]/g, (d) => NE_DIGITS[Number(d)]) : s);
+
+/** Date in Nepal time, wherever the reader is. */
+export function fmtDate(ms: number): string {
+  const d = new Date(ms + NPT_MS);
+  return `${digits(String(d.getUTCDate()))} ${MONTHS[lang][d.getUTCMonth()]} ${digits(String(d.getUTCFullYear()))}`;
+}
+
 export function fmtTime(iso: string | null | undefined): string {
-  if (!iso) return "–";
-  const d = new Date(iso);
-  const s = d.toLocaleString(lang === "ne" ? "ne-NP" : "en-GB", {
-    timeZone: "Asia/Kathmandu", year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit",
-  });
-  // browsers without Nepali locale data fall back to Latin digits
-  return lang === "ne" ? `${s.replace(/[0-9]/g, (x) => NE_DIGITS[Number(x)])} नेपाली समय` : `${s} NPT`;
+  const ms = iso ? Date.parse(iso) : NaN;
+  if (Number.isNaN(ms)) return "–";
+  const hm = new Date(ms + NPT_MS).toISOString().slice(11, 16);
+  return `${fmtDate(ms)}, ${digits(hm)} ${lang === "ne" ? "नेपाली समय" : "NPT"}`;
+}
+
+/** "38 days" or "26 h". */
+export function fmtSpan(hours: number): string {
+  return hours >= 48 ? `${num(hours / 24, hours < 240 ? 1 : 0)} ${t("days")}` : `${num(hours)} ${t("hours")}`;
 }
 
 export function kindLabel(kind: string): string {

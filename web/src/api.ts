@@ -138,12 +138,22 @@ export interface HindcastReport {
     lead_time_h: number | null; pre_event: boolean | null; title_en: string; title_ne: string; body_en: string;
     body_ne: string;
   }[];
-  change_events: { kind: string; at: string; lon: number; lat: number; area_km2: number; confidence: number }[];
+  change_events: {
+    kind: string; at: string; lon: number; lat: number; area_km2: number; confidence: number; distance_to_event_km: number | null;
+  }[];
   summary?: {
     warned_before_event: boolean; first_warning_lead_time_h: number | null; first_warning_level: string | null;
     max_pre_event_level_near_source: string | null; pre_event_alerts_elsewhere: number;
     pre_event_alerts_elsewhere_by_level: { medium: number; high: number }; post_event_detection_h: number | null;
     post_event_detections?: { sensor: string; hours: number; earlier_passes: number; earlier_passes_with_detection: number }[];
+  };
+}
+
+export interface Health {
+  status: string;
+  monitoring: {
+    last_finished: string | null; stale: boolean;
+    areas?: Record<string, { last_finished: string | null; stale: boolean }>;
   };
 }
 
@@ -172,6 +182,7 @@ async function req<T>(path: string, init?: RequestInit & { key?: string }): Prom
 }
 
 export const api = {
+  health: () => req<Health>(`/api/health`),
   sites: (aoi?: string) => req<FC<SiteProps>>(`/api/sites${aoi ? `?aoi=${encodeURIComponent(aoi)}` : ""}`),
   site: (code: string) => req<SiteDetail>(`/api/sites/${encodeURIComponent(code)}`),
   observations: (code: string) => req<Observation[]>(`/api/sites/${encodeURIComponent(code)}/observations`),

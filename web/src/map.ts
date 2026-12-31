@@ -4,7 +4,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 export const LEVEL_COLOR: Record<string, string> = {
   high: "#d03b3b", // status: critical
   medium: "#ec835a", // status: serious
-  low: "#0ca30c", // status: good
+  low: "#3b7dbd", // neutral on purpose: "low" means that nothing was seen, not that a place is safe
   unknown: "#898781",
 };
 
@@ -13,7 +13,6 @@ const LEVEL_EXPR = ["match", ["get", "level"], "high", LEVEL_COLOR.high, "medium
 
 const STYLE: StyleSpecification = {
   version: 8,
-  glyphs: "https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf",
   sources: {
     osm: {
       type: "raster",
@@ -60,6 +59,7 @@ export function createMap(container: HTMLElement): MLMap {
   map.addControl(new maplibregl.NavigationControl({ visualizePitch: false }), "top-left");
   // keep the canvas in step with its container (layout changes, panel resizes, orientation)
   new ResizeObserver(() => map.resize()).observe(container);
+  map.on("moveend", declutter);
   map.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-left");
   {
     map.on("load", () => {
@@ -89,15 +89,13 @@ export function createMap(container: HTMLElement): MLMap {
         paint: { "line-color": "#1b5fb3", "line-width": 3.5, "line-opacity": 0.85, "line-dasharray": [2, 1.2] } });
       // site markers at centroids so small sites are visible at any zoom
       map.addLayer({ id: "site-dot", type: "circle", source: "sites",
-        filter: ["any", ["==", ["get", "level"], "high"], ["==", ["get", "level"], "medium"], ["==", ["get", "_marker"], true]],
+        // points only: a circle layer would otherwise draw one dot at every corner of an outline
+        filter: ["all", ["==", ["geometry-type"], "Point"],
+          ["any", ["==", ["get", "level"], "high"], ["==", ["get", "level"], "medium"], ["==", ["get", "_marker"], true]]],
         paint: { "circle-color": LEVEL_EXPR, "circle-radius": ["match", ["get", "level"], "high", 8, "medium", 6.5, 4.5],
           "circle-stroke-color": "#ffffff", "circle-stroke-width": 2 } });
       map.addLayer({ id: "exposed", type: "circle", source: "exposed",
         paint: { "circle-color": "#ffffff", "circle-radius": 5, "circle-stroke-color": "#1b5fb3", "circle-stroke-width": 2.5 } });
-      map.addLayer({ id: "exposed-label", type: "symbol", source: "exposed",
-        layout: { "text-field": ["get", "label"], "text-size": 12, "text-offset": [0, 1.1], "text-anchor": "top",
-          "text-font": ["Open Sans Semibold"], "text-optional": true },
-        paint: { "text-color": "#0b0b0b", "text-halo-color": "#ffffff", "text-halo-width": 1.6 } });
       // event source: a bullseye that reads on both basemaps
       map.addLayer({ id: "event-point-halo", type: "circle", source: "event-point",
         paint: { "circle-radius": 14, "circle-color": "rgba(0,0,0,0)", "circle-stroke-color": "#ffffff", "circle-stroke-width": 5 } });
@@ -112,6 +110,39 @@ export function createMap(container: HTMLElement): MLMap {
     });
   }
   return map;
+}
+
+let labels: maplibregl.Marker[] = [];
+
+/** Names beside places, drawn by the browser: map fonts lack Devanagari or break its vowel signs. */
+export function setLabels(map: MLMap, places: { lon: number; lat: number; text: string }[]): void {
+  labels.forEach((m) => m.remove());
+  labels = places.map((p) => {
+    const el = document.createElement("div");
+    el.className = "maplabel";
+    el.textContent = p.text;
+    return new maplibregl.Marker({ element: el, anchor: "top", offset: [0, 7] }).setLngLat([p.lon, p.lat]).addTo(map);
+  });
+  declutter();
+}
+
+/** Where labels overlap, the earlier one (reached first by a flood) stays. Zooming in brings the others back. */
+function declutter(): void {
+  const kept: DOMRect[] = [];
+  for (const m of labels) {
+    const el = m.getElement();
+    const r = el.getBoundingClientRect();
+    const clash = kept.some((k) => r.left < k.right && r.right > k.left && r.top < k.bottom && r.bottom > k.top);
+    el.style.visibility = clash ? "hidden" : "visible";
+    if (!clash) kept.push(r);
+  }
+}
+
+let popup: maplibregl.Popup | null = null;
+
+export function closePopup(): void {
+  popup?.remove();
+  popup = null;
 }
 
 /** Small text box at a clicked place. Values are set as text, never as HTML. */
@@ -131,7 +162,8 @@ export function showPopup(map: MLMap, at: maplibregl.LngLatLike, title: string, 
   }
   el.appendChild(dl);
   add("p", note);
-  new maplibregl.Popup({ maxWidth: "280px" }).setLngLat(at).setDOMContent(el).addTo(map);
+  closePopup();
+  popup = new maplibregl.Popup({ maxWidth: "280px" }).setLngLat(at).setDOMContent(el).addTo(map);
 }
 
 export function setData(map: MLMap, source: string, data: GeoJSON.FeatureCollection | GeoJSON.Feature): void {
