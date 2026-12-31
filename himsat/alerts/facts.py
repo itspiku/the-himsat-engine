@@ -77,13 +77,19 @@ def build_facts(*, alert_kind: str, level: str, previous_level: str | None, site
                 exposures: list[dict], evidence_time: datetime, needs_confirmation: bool, hotline: str,
                 base_url: str, max_places: int = 6) -> AlertFacts:
     """``site``: object with code/name/name_ne/kind/lat/lon/elevation_m. ``exposures``: dicts from DB."""
-    named = [e for e in exposures if e.get("name") or e.get("name_ne")]
-    # prioritise: the soonest-reached places, but always keep hydropower / border / towns in the list
+    named, seen = [], set()
+    for e in sorted((e for e in exposures if e.get("name") or e.get("name_ne")), key=lambda e: e["travel_time_min"]):
+        key = (e["kind"], e.get("name") or e.get("name_ne"))
+        if key not in seen:  # the same plant is often mapped twice
+            seen.add(key)
+            named.append(e)
+    # The soonest place always stays: the alert says how soon the first place can be reached. After it come
+    # towns, hydropower and border crossings, then the next soonest places.
     key_kinds = {"town", "hydropower", "border_crossing"}
-    named.sort(key=lambda e: (e["kind"] not in key_kinds, e["travel_time_min"]))
-    chosen = sorted(named[:max_places], key=lambda e: e["travel_time_min"])
+    rest = sorted(named[1:], key=lambda e: (e["kind"] not in key_kinds, e["travel_time_min"]))
+    chosen = sorted(named[:1] + rest[:max_places - 1], key=lambda e: e["travel_time_min"])
     places = [ExposedPlace(e.get("name") or "", e.get("name_ne") or "", e["kind"],
-                           round(float(e["travel_time_min"])), round(float(e["path_distance_km"]), 1))
+                           max(1, round(float(e["travel_time_min"]))), round(float(e["path_distance_km"]), 1))
               for e in chosen]
     return AlertFacts(
         alert_kind=alert_kind, level=level, previous_level=previous_level, site_code=site.code,

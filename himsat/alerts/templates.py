@@ -24,7 +24,8 @@ def _arrival(f: AlertFacts, lang: str) -> str:
     e = f.earliest
     if not e:
         return ""
-    return P.ARRIVAL[lang].format(name=place_name(e, lang), min=P.fmt_num(e.travel_time_min, lang, 0))
+    text = P.ARRIVAL[lang].format(name=place_name(e, lang), min=P.fmt_num(e.travel_time_min, lang, 0))
+    return text.replace(" 1 minutes", " 1 minute")
 
 
 def render(f: AlertFacts) -> dict[str, str]:

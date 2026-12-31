@@ -141,3 +141,17 @@ def test_cap_export_is_valid_xml(facts):
 def test_glacier_contact_wording():
     assert P.reason_text("glacier_contact_m", 0.0, "en") == "The lake is in contact with glacier ice"
     assert "मिटर" in P.reason_text("glacier_contact_m", 240.0, "ne")
+
+
+def test_the_soonest_place_is_never_left_out(fake_site):
+    """The alert states how soon the first place can be reached. Six plants downstream must not hide a lodge."""
+    plants = [{"kind": "hydropower", "name": f"Plant {i}", "name_ne": "", "travel_time_min": 36.0 + i,
+               "path_distance_km": 50.0 + i} for i in range(7)]
+    lodge = {"kind": "tourism", "name": "Kyanjin lodge", "name_ne": "", "travel_time_min": 0.4, "path_distance_km": 0.6}
+    f = build_facts(alert_kind="alert", level="high", previous_level=None, site=fake_site, reasons=REASONS,
+                    exposures=[*plants, plants[0], lodge], evidence_time=datetime(2026, 8, 24, 0, 18, tzinfo=UTC),
+                    needs_confirmation=False, hotline="100", base_url="https://himsat.example.org")
+    assert (f.earliest.name_en, f.earliest.travel_time_min) == ("Kyanjin lodge", 1)
+    assert [e.name_en for e in f.exposed] == ["Kyanjin lodge", *(f"Plant {i}" for i in range(5))]
+    t = render(f)
+    assert "Kyanjin lodge in as little as 1 minute." in t["body_en"] and validate(t, f) == []
