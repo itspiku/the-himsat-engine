@@ -75,4 +75,4 @@ def test_markdown_states_the_outcome():
          "summary": summarize(sites, alerts, [], EVENT, {"G1"})}
     md = render_markdown(r)
     assert "Warned before the event:** yes, MEDIUM alert 44.6 h ahead" in md
-    assert "Pre-event alerts: **1**" in md
+    assert "Alerts before the event: **1** new, 0 updates, 0 all-clears. After it: **0** new" in md

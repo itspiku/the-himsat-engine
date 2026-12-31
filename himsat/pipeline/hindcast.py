@@ -322,8 +322,6 @@ def render_markdown(r: dict) -> str:
              f"({sc['skipped']} skipped as cloudy/no coverage, {sc['failed']} failed)\n")
     if r.get("model_version"):
         L[-1] = L[-1].rstrip("\n") + f"  \nRisk model: `{r['model_version']}`\n"
-    pre_alerts = [a for a in r["alerts"] if a["pre_event"]]
-    post_alerts = [a for a in r["alerts"] if a["pre_event"] is False]
     sm = r.get("summary") or {}
     if r["event_time"] and sm:
         L.append("## Summary\n")
@@ -334,7 +332,7 @@ def render_markdown(r: dict) -> str:
             L.append(f"- **Warned before the event:** no (no MEDIUM/HIGH alert within 2 km of the source in the 30 days before). Highest pre-event status within 2 km: "
                      f"{(sm['max_pre_event_level_near_source'] or 'not assessed').upper()}.")
         el = sm["pre_event_alerts_elsewhere_by_level"]
-        L.append(f"- **Pre-event alerts elsewhere** (potential false alarms; MEDIUM alerts are held for review): "
+        L.append(f"- **Pre-event alerts elsewhere** (potential false alarms; by default every alert waits for an officer): "
                  f"{sm['pre_event_alerts_elsewhere']} ({el['high']} HIGH, {el['medium']} MEDIUM).")
         for d in sm["post_event_detections"]:
             L.append(f"- **First confident change near the source after the event, {SENSOR_NAME.get(d['sensor'], d['sensor'])}:** "
@@ -354,7 +352,12 @@ def render_markdown(r: dict) -> str:
             how = {True: "sent without review", False: "waits for an officer"}.get(a.get("without_review"), "–")
             L.append(f"| {_fmt_t(a['available_at'])} | {lt} | {a['site']} | {a['level'].upper()} | {a['kind']} | {how} | {a['generator']} |")
         L.append("")
-    L.append(f"Pre-event alerts: **{len(pre_alerts)}**; post-event alerts: {len(post_alerts)}.\n")
+    def tally(pre: bool) -> str:
+        n = {k: sum(a["kind"] == k and a["pre_event"] is pre for a in r["alerts"]) for k in ("alert", "update", "all_clear")}
+        return f"**{n['alert']}** new, {n['update']} updates, {n['all_clear']} all-clears"
+
+    L.append(f"Alerts before the event: {tally(True)}. After it: {tally(False)}.\n" if r["event_time"] else
+             f"Alerts: {len(r['alerts'])}.\n")
     if r["focus_sites"]:
         L.append("## Sites near the event source\n")
         by = {s["code"]: s for s in r["sites"]}
