@@ -87,7 +87,7 @@ made from them.
 **Compute.** Kaggle works with the project token but has no internet access until the account is
 phone-verified, so downloads run locally (`research/areas.sh`, restartable, about 5 MB/s).
 
-### Next steps
+### Next steps (as planned on the first day; current ones are at the end)
 
 1. When `data/research/areas.log` shows lhende VV summed: `python research/experiments.py dev lhende`
    (set `PYTHONPATH=".;research"`), choose the design, then `audit`.
@@ -401,3 +401,13 @@ May – July value on three tracks between 21 and 26 May 2025 (R066 0.65 against
 against 0.61). Highest score near the source from April to mid July: 3.5 in 2023, 4.7 in 2024, 15.2 in 2025. It is a
 real surface change of the last week, when large rockfalls from the Kleines Nesthorn onto the glacier were already being watched from
 the ground.
+
+## Next steps (current)
+
+1. Replay the Rasuwa season with the corrected pairing (same satellite, same slices) and compare it with the old rule.
+   Update `data/hindcasts/rasuwa-2026` and the README with whatever comes out.
+2. **Prospective test.** Set `HIMSAT_SLOPES_ENABLED=true` and run `himsat slopes update rasuwa-lhende` once. From then on
+   every alarm is appended to `slopes/alarms.jsonl` with the date it was raised. Do not change the rule. Score it after
+   one year: alarm passes against the budget of 5, and alarms against reported slope failures.
+3. More sensitive data: InSAR needs a free NASA Earthdata login, which only the owner can create.
+4. A person has to check the paper and add authors before it is submitted anywhere.

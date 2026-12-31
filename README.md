@@ -26,8 +26,9 @@ automatic, cheap and transboundary.
 | Ingest | Planetary Computer STAC (S2 L2A, S1 RTC, Copernicus DEM), windowed COG reads on a UTM tile grid with disk cache, parallel I/O | `himsat/ingest` |
 | Map lakes, ice, debris | **Prithvi-EO-2.0** (NASA/IBM) fine-tuned on weak labels → **SAM** outline refinement → physics rules as guaranteed fallback | `himsat/ml`, `himsat/detect/segmentation.py` |
 | Lake area under cloud | Sentinel-1 dark-water mapping (local Otsu) around known lakes | `detect/lakes.py` |
-| Ice / rock motion | Sentinel-1 offset tracking (batched FFT cross-correlation, sub-pixel), downslope projection, stable-terrain correction, 12/24/36-day pairs on 3 orbits | `detect/velocity.py` |
+| Ice / rock motion | Sentinel-1 offset tracking (batched FFT cross-correlation, sub-pixel), downslope projection, stable-terrain correction, 12/24/36-day pairs on 3 orbits, only between images of the same satellite and archive slice | `detect/velocity.py` |
 | Watch every slope | ~1 km² **watch cells** over all steep, high terrain; inverse-variance stacking, z-score + cross-orbit anomaly test → new "unstable slope" sites | `detect/cells.py` |
+| Slope layer (experimental, off by default) | motion and surface change of 900 m slope units against a reference year, with a false-alarm budget for the whole area; map only, never an alert | `pipeline/slip.py` |
 | mm-scale creep (optional) | **InSAR** via ASF HyP3 on-demand interferograms; stable-terrain-referenced line-of-sight velocities with the same significance-gated anomaly test | `ingest/insar.py` |
 | Scars, cracks, turbidity | S1 log-ratio change (disturbed-scene gate + cross-orbit confirmation), S2 ridge-filter fractures, red/green turbidity, NDVI loss | `detect/change.py` |
 | Downstream exposure | D8 flow path with pit escape over GLO-30, height-above-channel corridor test, arrival times per hazard type, OSM + curated assets | `risk/exposure.py` |
@@ -150,6 +151,21 @@ site-specific signal, through ~10 mm/month, to 40 cm in seven weeks
 measurement (the optional **InSAR step** needs a NASA Earthdata login), fast post-event detection and
 downstream warning. Offset tracking remains useful for surges and fast slope failures.
 
+### Can free radar images warn before a slope fails?
+
+We wrote the rules down first and then tested them on five real failures: Rasuwa 2026, Chamoli 2021,
+Blatten 2025, Piz Scerscen 2024 and Brienz 2023. **The motion rule missed all five.** A second measure, surface
+change, missed all three events that could test it. It did alarm 7 days before Blatten, but that case suggested
+the idea, and the village had already been evacuated.
+
+* At the Rasuwa source, 2 m of slip in 24 days would have stayed invisible, and 4 m would have been found in 5 of 7
+  simulated cases. **A quiet slope on the map is not a safe slope.**
+* The radar archive itself creates false motion of metres between images from different satellites or differently cut
+  orbit slices. HimSat no longer measures speed between such images.
+
+Paper draft (not peer reviewed): [paper/paper.pdf](paper/paper.pdf). Protocols: [research/](research/). All
+results, including the failed ideas: [docs/RESEARCH_LOG.md](docs/RESEARCH_LOG.md).
+
 ### Limitations
 
 * Sentinel-1 offset tracking + watch-cell stacking detects ≈ 2–5 cm/day of coherent motion over
@@ -172,6 +188,7 @@ data/assets/       curated infrastructure      data/osm/  cached OSM extracts (O
 data/hindcasts/    hindcast reports
 web/               MapLibre public map (TypeScript, Vite)
 deploy/            container entrypoint         docs/      plan, operations, model card, licences
+research/          frozen test protocols, experiments and results      paper/  paper draft and figures
 tests/             pytest suite (no network needed)
 ```
 
