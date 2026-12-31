@@ -8,7 +8,7 @@ gets detected or what an alert says gets extra scrutiny.
 ```bash
 python -m venv .venv && . .venv/bin/activate     # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"                           # add ,ml for Prithvi/SAM; ,insar for HyP3
-pytest -q -m "not network and not gpu"            # fast, offline test suite
+pytest -q -m "not network and not gpu"            # offline test suite, about 3 minutes
 ruff check himsat tests
 cd web && npm install && npm run build            # type-check + build the map
 ```

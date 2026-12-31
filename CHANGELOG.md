@@ -51,6 +51,13 @@ that produced them.
   a warning. Every other pre-event alert counts as a potential false alarm.
 
 ### Fixed
+- Slope layer (experimental): the radar geometry was wrong. Sliding ground was searched for along a path up to twice as long as
+  the real one, so stated limits in metres were too optimistic. Slopes in layover and shadow are now left out. All tests
+  are being computed again (docs/RESEARCH_LOG.md, finding 14).
+- Slope layer: the log for the prospective test now holds every radar pass, also those without an alarm (`passes.jsonl`).
+- The test suite and the public checks failed without PyTorch. It is now optional there and declared as the extra `slopes`.
+- Nepali output no longer crashes when it is piped on Windows. `himsat serve` listens on this computer only by default.
+- The example roster has no numbers that could be dialled any more. Two web packages with known vulnerabilities are updated.
 - Map: a stopped system looked like a quiet day. The page now shows when monitoring last worked, warns when that is too long
   ago, and loads new alerts every five minutes. Late answers can no longer put one view's data into another.
 - Map: "Low" is no longer green, and a note says that it does not mean safe. False alarms in the replay are not shown as

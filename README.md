@@ -52,8 +52,8 @@ See [docs/PLAN.md](docs/PLAN.md) for the design decisions and [docs/OPERATIONS.m
 ## Quick start (development)
 
 ```bash
-python -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activate
-pip install -e ".[dev]"                            # add ,ml for Prithvi/SAM (needs PyTorch)
+python -m venv .venv && . .venv/bin/activate      # Windows: python -m venv .venv, then .venv\Scripts\activate
+pip install -e ".[dev]"                            # add ,slopes for the slope layer or ,ml for Prithvi/SAM (both need PyTorch)
 himsat db upgrade
 himsat aoi init rasuwa-lhende                      # assets + glacier inventory
 himsat run rasuwa-lhende --start 2026-09-01 --end 2026-09-15 --no-dispatch   # downloads about two weeks of images
@@ -81,7 +81,8 @@ warning. Both steps download many images and take several hours. The report is w
 cp .env.example .env && $EDITOR .env
 docker compose up -d                              # PostgreSQL + API/map + monitoring worker
 docker compose --profile llm up -d ollama         # optional self-hosted LLM
-docker compose cp config/subscribers.yaml api:/app/config/                  # your alert roster
+cp config/subscribers.example.yaml config/subscribers.yaml                  # then replace every contact
+docker compose cp config/subscribers.yaml api:/app/config/
 docker compose exec api himsat subscribers import config/subscribers.yaml
 ```
 

@@ -468,7 +468,7 @@ optical image. All are fixed and tested (see the changelog).
 1. **Filter the archive's position changes** (finding 13). Choose the rule and its limit on Khumbu and the Alps, 2022 – 2025,
    freeze it, and only then apply it to Rasuwa 2026.
 2. **Prospective test.** Set `HIMSAT_SLOPES_ENABLED=true` and run `himsat slopes update rasuwa-lhende` once. From then on
-   every alarm is appended to `slopes/alarms.jsonl` with the date it was raised. Do not change the rule. Score it after
+   every pass is appended to `slopes/passes.jsonl`, with its alarms or without any. Do not change the rule. Score it after
    one year: alarm passes against the budget of 5, and alarms against reported slope failures.
 3. More sensitive data: InSAR needs a free NASA Earthdata login, which only the owner can create.
 4. A person has to check the paper and add authors before it is submitted anywhere.

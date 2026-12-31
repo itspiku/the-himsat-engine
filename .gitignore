@@ -14,10 +14,10 @@ data/*
 !data/hindcasts/
 data/hindcasts/*/himsat.db*
 data/hindcasts/*/products/
-data/hindcasts/smoke/
+data/hindcasts/*/
+!data/hindcasts/rasuwa-2026/
 web/node_modules/
 web/dist/
 .claude/settings.local.json
 .claude/
-data/hindcasts/check-*/
 config/subscribers.yaml

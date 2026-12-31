@@ -150,13 +150,14 @@ monitor the AOIs that matter most.
 
 ## 8. Slope layer (experimental)
 
+Needs PyTorch: `pip install -e ".[slopes]"`, or build the image with `EXTRAS="postgres,slopes"`.
 `HIMSAT_SLOPES_ENABLED=true` adds slope motion and surface change to the map. Run
 `himsat slopes update <aoi>` once first: it downloads about four years of radar images per area, which takes
 hours. The layer never sends alerts. Treat a marked slope as a reason to look at other data, and never treat an
 unmarked slope as safe ([tests](MODEL_CARD.md#experimental-slope-layer)). When the archive changes, for example
 with a new satellite, the command lists the dates it levelled.
-Every alarm is appended with its date to `products/<aoi>/slopes/alarms.jsonl`. Keep this file: it is the record for judging
-the layer later.
+From its first run on, every radar pass is appended once to `products/<aoi>/slopes/passes.jsonl`, with its alarms or without any.
+Keep this file: it is the record for judging the layer later.
 
 ## 9. Known limitations
 
