@@ -75,7 +75,9 @@ def audit() -> None:
             rows = [r for r in rows if r["budget"] in (2, 5, 10, 20)]
             b, v = np.array([r["budget"] for r in rows]) * dx, np.array([r["passes_per_year"] for r in rows])
             lo, hi = np.array([r["ci"] for r in rows]).T
-            ax.vlines(b, lo, hi, color=colour, linewidth=1.6, zorder=2)
+            ax.vlines(b, lo, hi, color=colour, linewidth=2.4, zorder=2)
+            lo, hi = np.maximum(np.array([r["ci_60_day_blocks"] for r in rows]).T, 0.8)
+            ax.vlines(b, lo, hi, color=colour, linewidth=0.9, zorder=2)
             ax.scatter(b, v, s=34, marker=mark, color=colour, edgecolor="white", linewidth=0.8, zorder=3, label=label)
         ax.plot([1.5, 28], [1.5, 28], color=SOFT, linewidth=1.2, dashes=(5, 3), zorder=1)
         ax.set_xscale("log")
@@ -107,7 +109,7 @@ def events() -> None:
                 ax.plot(d[part], np.maximum(lv[part], 0), color=colour, linewidth=1.6)
             hit = ok & (lv > z["thr5"]) & (d >= -90)
             ax.scatter(d[hit], lv[hit], s=30, color=colour, edgecolor="white", linewidth=0.8, zorder=4, clip_on=False)
-            ax.set_ylim(0, 16)
+            ax.set_ylim(0, 20)
             ax.set_xticks([-150, -75, 0])
             ax.set_xlim(-185, 8)
             if i == 0:
@@ -148,16 +150,24 @@ def blatten() -> None:
 
 
 def limits() -> None:
-    """Share of simulated slips that raise an alarm before failure."""
+    """Share of simulated slips that raise an alarm before failure: every source, and all of them together."""
     fig, ax = plt.subplots(figsize=(4.6, 2.9))
-    x = np.arange(5)
-    ends = []
-    for event, colour, mark in (("scerscen", BLUE, "o"), ("rasuwa", ORANGE, "s"), ("chamoli", AQUA, "D")):
-        r = read(f"at_source_{event}_{EVENTS[event][1]}")
-        v = [r[f"{s} m in 24 d"]["found"] * 100 for s in ("0.4", "1", "2", "4", "8")]
-        ax.plot(x, v, color=colour, linewidth=1.8, marker=mark, markersize=6, markeredgecolor="white", markeredgewidth=0.8, label=EVENTS[event][2], zorder=3)
-        ends.append(v)
-    ax.set_xticks(x, ["0.4", "1", "2", "4", "8"])
+    x, steps = np.arange(5), ("0.4", "1", "2", "4", "8")
+    hits, total = np.zeros(5), 0
+    for event, (_, mode, _) in EVENTS.items():
+        r = read(f"at_source_{event}_{mode}")
+        v = np.array([r[f"{s} m in 24 d"]["found"] for s in steps])
+        n = r["positions_scored"]
+        hits, total = hits + np.round(v * n), total + n
+        ax.plot(x, v * 100, color="#c4c4c4", linewidth=1.2, zorder=2, label="one source" if event == "rasuwa" else None)
+    share = hits / total * 100
+    ax.plot(x, share, color=BLUE, linewidth=2.2, marker="o", markersize=6.5, markeredgecolor="white", markeredgewidth=0.9, zorder=3,
+            label=f"all five sources ({total} positions)")
+    for k in (2, 3, 4):
+        ax.annotate(f"{hits[k]:.0f} of {total}", (x[k], share[k]), xytext=(8, -4), textcoords="offset points", fontsize=7.5, color=INK,
+                    bbox={"facecolor": "white", "edgecolor": "none", "pad": 0.8, "alpha": 0.85}, zorder=5)
+    ax.set_xticks(x, steps)
+    ax.set_xlim(-0.2, 4.75)
     ax.set_yticks([0, 25, 50, 75, 100])
     ax.set_xlabel("true slip in the last 24 days (m)")
     ax.set_ylabel("simulated failures with an alarm (%)")

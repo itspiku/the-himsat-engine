@@ -1,0 +1,64 @@
+{
+ "positions": 12,
+ "positions_scored": 8,
+ "20% in 24 d": {
+  "found": 1.0,
+  "n": 8,
+  "median_lead_d": 7.6
+ },
+ "30% in 24 d": {
+  "found": 1.0,
+  "n": 8,
+  "median_lead_d": 7.6
+ },
+ "50% in 24 d": {
+  "found": 1.0,
+  "n": 8,
+  "median_lead_d": 14.6
+ },
+ "80% in 24 d": {
+  "found": 1.0,
+  "n": 8,
+  "median_lead_d": 14.6
+ },
+ "20% in 48 d": {
+  "found": 0.62,
+  "n": 8,
+  "median_lead_d": 7.6
+ },
+ "30% in 48 d": {
+  "found": 0.88,
+  "n": 8,
+  "median_lead_d": 14.6
+ },
+ "50% in 48 d": {
+  "found": 0.88,
+  "n": 8,
+  "median_lead_d": 19.6
+ },
+ "80% in 48 d": {
+  "found": 1.0,
+  "n": 8,
+  "median_lead_d": 28.4
+ },
+ "20% in 90 d": {
+  "found": 0.62,
+  "n": 8,
+  "median_lead_d": 7.6
+ },
+ "30% in 90 d": {
+  "found": 0.62,
+  "n": 8,
+  "median_lead_d": 7.6
+ },
+ "50% in 90 d": {
+  "found": 0.62,
+  "n": 8,
+  "median_lead_d": 14.6
+ },
+ "80% in 90 d": {
+  "found": 0.25,
+  "n": 8,
+  "median_lead_d": 66.9
+ }
+}

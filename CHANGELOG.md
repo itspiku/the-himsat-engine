@@ -33,6 +33,7 @@ that produced them.
 - nginx and systemd deployment examples, plus a contributing guide and security policy.
 
 ### Changed
+- Monitoring prepares several map tiles at the same time (`HIMSAT_COMPUTE_WORKERS`). Results do not depend on the number.
 - Risk model `2026.12-9`: pairs that share one radar image count as one measurement of a speed-up, and a scar seen from
   several orbits counts once. Images whose slices lie more than 0.5 km apart (before: 5 km) are never paired for speed.
 - Every alert says that the signal is not yet confirmed on the ground, also HIGH ones.
@@ -53,7 +54,7 @@ that produced them.
 ### Fixed
 - Slope layer (experimental): the radar geometry was wrong. Sliding ground was searched for along a path up to twice as long as
   the real one, so stated limits in metres were too optimistic. Slopes in layover and shadow are now left out. All tests
-  are being computed again (docs/RESEARCH_LOG.md, finding 14).
+  were computed again: the layer still missed every event, and sees less than stated before (docs/RESEARCH_LOG.md, finding 14).
 - Slope layer: the log for the prospective test now holds every radar pass, also those without an alarm (`passes.jsonl`).
 - The test suite and the public checks failed without PyTorch. It is now optional there and declared as the extra `slopes`.
 - Nepali output no longer crashes when it is piped on Windows. `himsat serve` listens on this computer only by default.
