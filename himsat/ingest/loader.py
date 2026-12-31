@@ -8,6 +8,7 @@ files can be opened in QGIS for inspection.
 from __future__ import annotations
 
 import hashlib
+import itertools
 import logging
 import os
 import threading
@@ -43,6 +44,20 @@ GDAL_ENV = {
     "GDAL_CACHEMAX": 512,
     "AWS_NO_SIGN_REQUEST": "YES",
 }
+
+
+_fresh = itertools.count(1)
+
+
+def _new_address(url: str) -> str:
+    """The same remote file under an address GDAL has not seen.
+
+    GDAL keeps downloaded parts in memory by address. When a download is cut off, it keeps the short part, and
+    every later read of that address in this process fails in the same place. Servers ignore the extra parameter.
+    """
+    if not url.startswith(("http://", "https://")):
+        return url
+    return f"{url}{'&' if '?' in url else '?'}himsat_retry={next(_fresh)}"
 
 
 def _cache_path(href: str, grid: Grid, resampling: Resampling, tag: str = "") -> Path:
@@ -85,10 +100,14 @@ def read_to_grid(href: str, grid: Grid, *, resampling: Resampling = Resampling.b
 
     fill = np.nan if np.dtype(dtype).kind == "f" else (nodata if nodata is not None else 0)
 
+    tries = itertools.count()
+
     def _read() -> np.ndarray:
         # sign on every attempt: Planetary Computer SAS tokens are short-lived, and a retry must
         # not reuse a URL whose signature expired during a long run
         url = catalog.sign(href) if catalog else href
+        if next(tries):
+            url = _new_address(url)
         with rasterio.Env(**GDAL_ENV), rasterio.open(url) as src:
             src_nodata = src.nodata if nodata is None else nodata
             with WarpedVRT(src, crs=f"EPSG:{grid.epsg}", transform=grid.transform, width=grid.width,
