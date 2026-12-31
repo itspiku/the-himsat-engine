@@ -48,6 +48,8 @@ that produced them.
   a warning. Every other pre-event alert counts as a potential false alarm.
 
 ### Fixed
+- A damaged file in the image cache no longer blocks its scene for ever: it is fetched again. Two processes that
+  share the cache no longer write into the same temporary file, which was one way to damage it.
 - The first requests to a new SQLite database no longer fail with "database is locked".
 - Planetary Computer URLs are re-signed on every read attempt, so long runs survive token expiry.
 - Scenes are retried after transient remote-read failures.

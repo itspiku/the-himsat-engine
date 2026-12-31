@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import os
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime
@@ -51,7 +53,8 @@ def _cache_path(href: str, grid: Grid, resampling: Resampling, tag: str = "") ->
 
 def _write_cache(path: Path, arr: np.ndarray, grid: Grid) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp.tif")
+    # one name per writer: two processes that share the cache must not write into the same file
+    tmp = path.with_suffix(f".{os.getpid()}-{threading.get_ident()}.tmp.tif")
     profile = {
         "driver": "GTiff", "width": grid.width, "height": grid.height, "count": 1, "dtype": arr.dtype.name,
         "crs": f"EPSG:{grid.epsg}", "transform": grid.transform, "compress": "deflate", "tiled": True,
@@ -61,7 +64,10 @@ def _write_cache(path: Path, arr: np.ndarray, grid: Grid) -> None:
         profile["predictor"] = 3
     with rasterio.open(tmp, "w", **profile) as dst:
         dst.write(arr, 1)
-    tmp.replace(path)
+    try:
+        tmp.replace(path)
+    except PermissionError:  # Windows: another process has the same image open, so it is already cached
+        tmp.unlink(missing_ok=True)
 
 
 def read_to_grid(href: str, grid: Grid, *, resampling: Resampling = Resampling.bilinear,
@@ -71,8 +77,11 @@ def read_to_grid(href: str, grid: Grid, *, resampling: Resampling = Resampling.b
     cache = get_settings().cache_enabled if cache is None else cache
     cpath = _cache_path(href, grid, resampling)
     if cache and cpath.exists():
-        with rasterio.open(cpath) as src:
-            return src.read(1)
+        try:
+            with rasterio.open(cpath) as src:
+                return src.read(1)
+        except RasterioIOError as e:
+            log.warning("cached image %s is unreadable (%s); fetching it again", cpath.name, e)
 
     fill = np.nan if np.dtype(dtype).kind == "f" else (nodata if nodata is not None else 0)
 
