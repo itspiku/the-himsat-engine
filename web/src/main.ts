@@ -671,6 +671,10 @@ function renderAdmin(): void {
   if (getKey()) void loadAdmin();
 }
 
+function ranOut(a: { kind: string; expires_at: string | null }): boolean {
+  return a.kind !== "all_clear" && a.expires_at !== null && Date.parse(a.expires_at) < Date.now();
+}
+
 async function loadAdmin(): Promise<void> {
   const key = getKey();
   const box = $("#adm");
@@ -682,10 +686,11 @@ async function loadAdmin(): Promise<void> {
       <section><h3>${t("reviewQueue")} (${num(queue.length)})</h3>
         ${queue.map((a) => `<article class="alert" style="--lv:${LEVEL_COLOR[a.level]}">
           <header>${levelBadge(a.level)}<time>${fmtTime(a.issued_at)}</time><small>${esc(a.generator)}</small></header>
+          ${ranOut(a) ? `<p class="banner bad">${t("ranOut")}</p>` : ""}
           <h3>${esc(a.title_ne)}</h3><h4>${esc(a.title_en)}</h4>
           <details><summary>SMS</summary><pre>${esc(a.sms_ne)}\n\n${esc(a.sms_en)}</pre></details>
           <details><summary>…</summary><pre>${esc(a.body_ne)}\n\n${esc(a.body_en)}</pre></details>
-          <div class="actions"><button class="primary" data-approve="${a.id}">${t("approve")}</button>
+          <div class="actions"><button class="primary" data-approve="${a.id}" data-old="${ranOut(a) ? 1 : ""}">${t("approve")}</button>
           <button class="ghost" data-cancel="${a.id}">${t("cancel")}</button></div></article>`).join("") || `<p class="muted">—</p>`}
       </section>
       <section><h3>${t("subscribers")} (${num(subs.length)})</h3>
@@ -715,12 +720,12 @@ async function loadAdmin(): Promise<void> {
     });
     box.querySelectorAll<HTMLButtonElement>("[data-approve]").forEach((b) => b.addEventListener("click", async () => {
       if (!officer()) return alert(t("officer"));
-      if (!confirm(t("approveSure"))) return;
+      if (!confirm(t(b.dataset.old ? "approveOld" : "approveSure"))) return;
       b.disabled = true;
       try {
-        const r = await api.admin.approve(key, Number(b.dataset.approve), officer());
-        const parts = `${num(r.sent ?? 0)} ${t("sentOk")}, ${num(r.failed ?? 0)} ${t("sentFailed")}, ${num(r.skipped ?? 0)} ${t("sentSkipped")}`;
-        S.sendResult = { ok: (r.sent ?? 0) > 0 && !r.failed, text: r.sent ? parts : `${t("sentNobody")} (${parts})` };
+        const r = await api.admin.approve(key, Number(b.dataset.approve), officer(), Boolean(b.dataset.old));
+        const parts = `${num(r.sent ?? 0)} ${t("sentOk")}, ${num(r.failed ?? 0)} ${t("sentFailed")}, ${num(r.skipped ?? 0)} ${t("sentSkipped")}, ${num(r.unsure ?? 0)} ${t("sentUnsure")}`;
+        S.sendResult = { ok: (r.sent ?? 0) > 0 && !r.failed && !r.unsure, text: r.sent ? parts : `${t("sentNobody")} (${parts})` };
       } catch (e) {
         S.sendResult = { ok: false, text: String(e) };
       }
