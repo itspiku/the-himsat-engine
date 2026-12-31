@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import logging
 from datetime import datetime
 
@@ -9,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from himsat.alerts.llm import LLMClient
-from himsat.alerts.service import process_assessment
+from himsat.alerts.service import RANK, process_assessment
 from himsat.config import Settings
 from himsat.db.models import Alert, Observation, RiskAssessment, Site, SiteExposure
 from himsat.pipeline.context import AOIContext
@@ -29,18 +30,24 @@ class Assessor:
         self.dispatch = dispatch
         self.model = RiskModel()
         self._assets: list[dict] | None = None
+        self._assets_key = ""
 
     def assets(self, session: Session) -> list[dict]:
         if self._assets is None:
             self._assets = inv.assets_in_box(session, self.ctx.cfg.routing_bbox)
+            what = sorted((a["id"], a["kind"], round(a["lon"], 5), round(a["lat"], 5), a["at_channel"])
+                          for a in self._assets)
+            self._assets_key = hashlib.sha1(repr(what).encode()).hexdigest()[:16]
         return self._assets
 
     def ensure_exposure(self, session: Session, site: Site) -> None:
-        if (site.attrs or {}).get("exposure_computed"):
+        """Who lives downstream. Computed again when the places change, e.g. after a first run without map data."""
+        assets = self.assets(session)
+        if (site.attrs or {}).get("exposure_assets") == self._assets_key:
             return
-        n = inv.compute_site_exposure(session, site, self.ctx.routing_dem, self.ctx.routing_grid, self.assets(session))
+        n = inv.compute_site_exposure(session, site, self.ctx.routing_dem, self.ctx.routing_grid, assets)
         attrs = dict(site.attrs or {})
-        attrs["exposure_computed"] = True
+        attrs["exposure_assets"] = self._assets_key
         attrs["exposed_assets"] = n
         site.attrs = attrs
 
@@ -65,7 +72,11 @@ class Assessor:
                             reasons=result.reasons, model_version=result.model_version)
         session.add(ra)
         session.flush()
-        site.latest_level, site.latest_score, site.latest_assessed_at = result.level, result.score, as_of
+        newest = site.latest_assessed_at is None or as_of >= site.latest_assessed_at
+        # Missing measurements are not good news: keep the last measured level (and its date) on the map.
+        lower = RANK.get(result.level, 0) < RANK.get(site.latest_level, -1)
+        if newest and (result.evidence_current or not lower):
+            site.latest_level, site.latest_score, site.latest_assessed_at = result.level, result.score, as_of
         alert = process_assessment(session, site, ra, result, llm=self.llm, settings=self.settings, now=now,
                                    dispatch=self.dispatch)
         return ra, alert

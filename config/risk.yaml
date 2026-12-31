@@ -14,7 +14,7 @@
 # susceptibility (a large lake touching a glacier under steep walls) is capped at about
 # "medium": only observed change (growth, acceleration, fractures, fresh scars) raises a site to "high".
 
-model_version: "2026.12-8"  # speeds only from pairs with the same satellite and slices
+model_version: "2026.12-9"  # one image or one scar counts once; missing data never lowers a level
 
 levels:
   high: 0.60

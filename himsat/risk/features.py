@@ -57,6 +57,7 @@ def lake_features(obs: list[Obs], as_of: datetime, cfg: dict, attrs: dict) -> tu
     if attrs.get("barrier"):
         feats["barrier_lake"] = 1.0
     if not good:
+        feats["evidence_current"] = 0.0
         a = attrs.get("area_m2")
         feats["lake_area_km2"] = a / 1e6 if a else None
         return feats, 0.1
@@ -102,6 +103,7 @@ def lake_features(obs: list[Obs], as_of: datetime, cfg: dict, attrs: dict) -> tu
 
     _event_features(obs, as_of, w, feats)
     recent_all = [o for o in good if _in_window(o, as_of, 0, w["recent_days"])]
+    feats["evidence_current"] = 1.0 if recent_all else 0.0
     has_cmp = feats["lake_growth_recent_pct"] is not None
     q = sum(o.quality for o in recent_all) / len(recent_all) if recent_all else 0.0
     conf = 0.2 + (0.35 if recent_all else 0.0) + (0.25 if has_cmp else 0.0) + 0.2 * q
@@ -112,7 +114,8 @@ def _event_features(obs: list[Obs], as_of: datetime, w: dict, feats: dict) -> No
     ev = w["event_days"]
     sar = [o for o in obs if o.kind == "sar_change" and _in_window(o, as_of, 0, ev)]
     if sar:
-        feats["sar_change_km2"] = sum(o.values.get("area_m2", 0.0) for o in sar) / 1e6
+        # the largest one, not the sum: every other orbit sees the same scar again
+        feats["sar_change_km2"] = max(o.values.get("area_m2", 0.0) for o in sar) / 1e6
     # optical "new crack" length is noisy (illumination, viewing geometry, fresh snow): it counts only
     # when it is persistently anomalous against the site's own history
     surf = [o for o in obs if o.kind == "surface_change" and o.observed_at <= as_of
@@ -144,10 +147,14 @@ def ice_features(obs: list[Obs], as_of: datetime, cfg: dict, attrs: dict) -> tup
          and o.values.get("coverage", 0) >= 0.2 and o.values.get("n_points", 0) >= 4],
         key=lambda o: o.observed_at)
     _event_features(obs, as_of, w, feats)
+    insar_now = any(o.kind == "insar_los" and _in_window(o, as_of, 0, 2 * w["recent_days"]) for o in obs)
+    feats["evidence_current"] = 1.0 if insar_now else 0.0
     if not vel:
         _insar_features(obs, as_of, w, feats)
         return feats, 0.15
     recent = [o for o in vel if _in_window(o, as_of, 0, w["recent_days"])]
+    if recent:
+        feats["evidence_current"] = 1.0
     base, seasonal = _baseline(vel, as_of, w)
     feats["velocity_seasonal_baseline"] = 1.0 if seasonal else 0.0
     enough_base = len(base) >= (SEASON_MIN_PAIRS if seasonal else w["velocity_min_baseline_pairs"])
@@ -168,10 +175,15 @@ def ice_features(obs: list[Obs], as_of: datetime, cfg: dict, attrs: dict) -> tup
             # a speed-up only counts when it is statistically significant and physically material
             significant = z >= w.get("velocity_min_z", 3.0) and v_now >= MIN_V
             feats["velocity_ratio"] = v_now / max(v_base, RATIO_FLOOR) if significant else 1.0
-            # sustained acceleration: consecutive latest pairs individually above the baseline
+            # sustained acceleration: consecutive latest images above the baseline. One image is paired with up to
+            # three earlier ones, and those pairs share its noise, so together they count once.
+            by_image: dict[datetime, list[Obs]] = {}
+            for o in vel:
+                by_image.setdefault(o.observed_at, []).append(o)
             run = 0
-            for o in reversed(vel):
-                if v_of(o) - v_base > 2 * max(se_of(o), floor):
+            for t in sorted(by_image, reverse=True):
+                v, _ = weighted_mean([v_of(o) for o in by_image[t]], [se_of(o) for o in by_image[t]])
+                if v - v_base > 2 * max(min(se_of(o) for o in by_image[t]), floor):
                     run += 1
                 else:
                     break
