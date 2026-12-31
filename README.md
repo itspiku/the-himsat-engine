@@ -166,7 +166,8 @@ Blatten 2025, Piz Scerscen 2024 and Brienz 2023. **The motion rule missed all fi
 change, missed all three events that could test it. It did alarm 7 days before Blatten, but that case suggested
 the idea, and the village had already been evacuated.
 
-* At the Rasuwa source, 2 m of slip in 24 days would have stayed invisible, and 4 m would have been found in 5 of 7
+* *(Withdrawn on 31 December 2026 and being computed again, because of an error in the radar geometry,
+  [finding 14](docs/RESEARCH_LOG.md). The true limits are worse.)* At the Rasuwa source, 2 m of slip in 24 days would have stayed invisible, and 4 m would have been found in 5 of 7
   simulated cases. **A quiet slope on the map is not a safe slope.**
 * The radar archive itself creates false motion of metres between images from different satellites or differently cut
   orbit slices. HimSat no longer measures speed between such images. It also places some images of one satellite in two

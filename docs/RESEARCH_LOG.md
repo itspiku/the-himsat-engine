@@ -450,6 +450,18 @@ many smaller things they found that a failing SMS gateway could erase an alert, 
 that alerts could overstate the time to the first place, and that the "radar" detection 26 h after the event was an
 optical image. All are fixed and tested (see the changelog).
 
+### Finding 14: the slope layer searched along the wrong path (own error, found by the review)
+
+Slip was searched for, and simulated, along the path of a point that leaves *flat* ground. In terrain-corrected images, ground that
+slides along its slope stays on the terrain and is drawn at its true horizontal position. Solved from first principles for a slope of
+35° facing away from the radar, a metre of slip moves the image by 0.82 m; our formula said 1.53 m. The estimator's test used the same formula,
+so it agreed with itself.
+
+**Every figure in metres of slip in findings 1 to 12 and in the first paper draft is therefore too optimistic, by up to a factor of
+two, and all scores have to be computed again.** That is listed as bug fix 2 in the [protocol](../research/PROTOCOL.md), written before the new results.
+Old results: `research/results/before_geometry_fix/`. Not affected: the alerting pipeline, the archive jumps (findings 2, 5, 9, 11, 13), which use
+ordinary offset tracking.
+
 ### What the review found missing in this log and in the first paper draft
 
 - **Rasuwa was mostly not observed.** Of the 24 passes in the last 90 days only 10 could be scored: none on track 85, and none on
