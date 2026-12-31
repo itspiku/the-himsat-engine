@@ -46,6 +46,10 @@ these areas together. Nothing else is tuned.
 | Blatten, Switzerland | 28 May 2025 | lowered from 30 May on | about 46.41 N 7.82 E |
 | Mataian, Taiwan | 19 – 21 Jul 2025 | overtopped 23 Sep 2025 | 23.715 N 121.299 E |
 
+*Added the same day, before any result of the known lakes was seen:* a detection counts for a lake if its dam lies within 3 km of the place in the
+table. For Hítardalur, Rishiganga and Chilcotin, whose place is only roughly known, and for Baige, whose lakes were tens of kilometres long, within 10 km.
+At the allowed rate, a false report falls into such a circle and period in at most about 5 of 100 cases.
+
 A lake is *found* if a report within the period (for lakes that stayed: within 60 days) overlaps the river reach above the dam. It is *not seen* if no
 pass of the period can be tested. For every lake we give the first pass of the period, the first report, and the delay since the blocking.
 
