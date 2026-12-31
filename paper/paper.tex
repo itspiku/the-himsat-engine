@@ -1,0 +1,184 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern,graphicx,booktabs,amsmath,microtype,xcolor}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hidelinks]{hyperref}
+\usepackage{placeins}
+\usepackage[font=small,labelfont=bf]{caption}
+\title{False motion, false alarms and missed failures:\\ testing a satellite radar slope-warning rule under frozen protocols}
+\author{[Author names and affiliations to be added]}
+\date{Draft of 31 December 2026. Not peer reviewed.}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+Large rock and ice slope failures are often followed by reports that satellites had seen them coming. Such reports are made
+after the event, for the slope that failed. We ask what a rule fixed in advance would have reported while watching every
+steep slope of an area. The rule tracks 900\,m slope units in free Sentinel-1 amplitude images. Its alarm threshold comes from the
+largest score anywhere in the area at earlier passes, so that the number of false alarms for the whole area can be set beforehand.
+(1)~The analysis-ready archive itself produces false motion. Image pairs whose orbits were cut into slices at different
+places differ by a median of 2.5 to 12\,m on steep ground, against 0.5 to 0.8\,m for normal pairs. (2)~With five
+alarm passes a year allowed, two quiet Himalayan areas gave 5.0 and 10.0 a year for motion, and 6.5 and 5.5 for a
+second measure, the loss of image match. (3)~The motion rule missed all five failures tested (Rasuwa 2026, Chamoli 2021,
+Blatten 2025, Piz Scerscen 2024, Brienz 2023). Loss of match missed the three events that could test it. It alarmed 7 days before Blatten,
+but the idea came from those images and the village was already evacuated. (4)~Simulated slip shows what the misses mean: at the
+Rasuwa source, 2\,m of slip would have stayed invisible and 4\,m would have been found in five of seven cases.
+In this form, free amplitude images are not a warning system for such failures. A quiet slope in them is not a safe slope.
+\end{abstract}
+
+\section{Introduction}
+
+On 26 August 2026 a rock and ice avalanche from the north face of Langtang Lirung devastated the Lhende Khola valley on the
+border of Nepal and China. Whether satellites had shown a precursor is disputed. A preliminary synthesis gives up to
+40\,cm of motion in seven weeks~\cite{icimod2026}. A peer-reviewed analysis finds at most a few centimetres~\cite{szabo2026}, a study of
+NISAR offsets finds nothing above its controls~\cite{meena2026nisar}, and two preprints on
+routine Sentinel-1 products report no precursor above their detection limits~\cite{sah2026,sah2026limits}. Other failures did have precursors that could be measured afterwards. The block that fell at Chamoli in 2021~\cite{shugar2021} had moved by more than 10\,m in five years~\cite{vanwyk2022}, and
+interferometry showed acceleration before several slope failures~\cite{carla2019}.
+
+For a warning service, the question is not whether the failed slope looks unusual in hindsight. The service watches thousands of
+slopes at every pass, does not know which one will fail, and loses its users if it cries wolf. Three things then
+have to be known: how many false alarms the rule gives across the whole area, what motion it can see at all, and whether it works on events that
+had no part in its design. Earlier work covers parts of this: alert burden over several events~\cite{szabo2026}, matched controls and
+detection limits~\cite{sah2026limits,meena2026nisar}, and failure-time
+prediction from accelerating displacement~\cite{fukuzono1985,voight1988,carla2017,manconi2015}. We combine
+them in one test with the rules written down first, and we report the test as it came out.
+
+\section{Data and method}
+
+\paragraph{Images.} Sentinel-1 radiometrically terrain-corrected (RTC) images~\cite{torres2012,small2011} in VV polarisation, 10\,m pixels, from
+the open archive of the Planetary Computer~\cite{planetary2022}, with the Copernicus elevation model. No radar phase is used.
+
+\paragraph{Slip from stacked correlation curves.} Amplitude tracking normally finds one correlation peak per image window~\cite{strozzi2002,lei2021autorift}.
+On steep ground most windows are too noisy for that. We assume instead that a failing slope moves along its line of steepest descent. For
+each 48-pixel window we compute the correlation with a reference image along the path which that motion takes in the radar geometry,
+for slips of $-12$ to $12$\,m. The curves of all windows in a unit of $900\times900$\,m are summed, and one peak is
+picked from the sum. The reference is the mean image of one calendar year. An image from that year is compared with the mean of the others. Images shifted
+artificially by a known slip return 77\,\% of 1\,m and 92\,\% of 4\,m for an isolated 900\,m patch. All detection limits below are
+given as \emph{true} slip after this correction.
+
+\paragraph{Scores.} From every pass we remove a scene-wide shift that varies with height, and then three temporal patterns shared by all slopes over the
+past 730 days. The rest is divided by the slope's own past scatter. The score is the mean of the last three passes divided by the 90\,\% quantile of the slope's own earlier means.
+Only past images are used at each date.
+
+\paragraph{Alarm threshold for the whole area.} At each pass we keep the largest score of all slopes. An alarm needs a score above the $k$-th largest of the
+earlier maxima, $k=\lfloor\alpha(n+1)\rfloor$, where $n$ is the number of earlier passes and $\alpha$ the allowed alarm passes per
+pass. Taking the maximum over all places is standard for multiple testing in brain imaging~\cite{nichols2002}. It needs no independence between slopes, but
+it does assume that quiet passes are exchangeable in time, which has to be checked. An \emph{alarm pass} is a pass with at least one alarm
+anywhere in the area. We allow five a year, and say that this budget \emph{holds} if the 95\,\% interval of the observed rate contains five or lies below it.
+
+\paragraph{Loss of match.} The second measure uses the \emph{height} of the same peak. It falls when the surface stops looking like the reference: debris, cracks,
+or motion too fast or too uneven to follow. Snow does the same to whole height bands. We therefore fit and remove, at each pass, a smooth function of height and slope direction.
+Scoring and threshold are the same.
+
+\paragraph{Test design.} Settings were chosen on two areas without known large failures in that period, Lhende and Khumbu (Nepal), using August 2022 to December 2023. Then the rule and the test were
+written down and published in a repository~\cite{himsatcode} before any score near a test event was computed. The rule was audited on the same areas in 2024 and 2025, and
+applied once to each event. An event counts as detected if a unit within 1\,km of the source alarms in the last 90 days. The \emph{chance rate} is the share of places at least 3\,km away
+that would count as detected in the same way. The protocol for loss of match was written later, after the motion results were known (Section~\ref{sec:loss}).
+The protocols were frozen hours, not months, before the tests. Their dates show the order of the work, but do not replace registration with a third party.
+
+\section{Results}
+
+\subsection{The archive produces false motion}
+
+Slopes in our series jumped by metres on certain dates, all at once and each by its own amount. A correction from stable, gentle ground cannot remove this. Users of the
+archive reported such jumps in 2026, traced them to the places where the orbit is cut into image slices, and later to the way ground range is computed within a slice~\cite{pc492,pc519}.
+Slice positions from the catalogue confirm this for most of our jumps. At Lhende, three of them (3.7, 7.2 and 7.7\,m) fall on or next to dates on which the slices moved by 25 to 150\,km. The largest (9.1\,m, 5 May 2026)
+fell on a day when the slices of the \emph{same satellite} moved by 17\,km. One jump of 6.4\,m in December 2021 has no slice change and
+remains unexplained.
+
+We then measured the effect on ordinary offset tracking, with all pairs 5 to 40 days apart (Fig.~\ref{fig:slices}). At Blatten the spread of apparent displacement
+over 1\,km cells is 0.76\,m for pairs with equal slices, 2.5\,m for slices 5 to 30\,km apart, 6.5\,m for 30 to 90\,km and 12\,m beyond. At Lhende in 2026 the slices of
+Sentinel-1A and 1D nearly agree, and yet mixed pairs give 1.5\,m against 0.5\,m. The false motion is the same in every such pair, so averaging pairs does not reduce it. We recommend
+pairing only images with the same satellite and the same slices in this archive. Our own earlier warning software did not do so.
+
+\begin{figure}[!htbp]\centering\includegraphics[width=0.55\linewidth]{figures/slices.pdf}
+\caption{False motion in image pairs: spread of apparent displacement across 1\,km cells of steep ground, against the distance between the archive slices of the two images. Each mark is one pair. Marks are spread
+sideways by up to 2\,km for legibility. The pairs come from three tracks at Lhende and four at Blatten and are not independent.}\label{fig:slices}\end{figure}
+
+\subsection{False alarms}
+
+A common rule, a score of three standard deviations on any slope, would have fired somewhere on 98\,\% (Lhende) and 93\,\% (Khumbu) of the passes in 2024 and 2025. With the area-wide threshold and five alarm passes
+a year allowed, motion gave 5.0 a year at Khumbu (95\,\% interval 2.4--9.2) and 10.0 at Lhende (6.1--15.4), so the budget \emph{failed} in one of two areas by a factor of two.
+Loss of match gave 6.5 (3.5--11.1) and 5.5 (2.7--9.8), consistent with the budget in both (Fig.~\ref{fig:audit}).
+
+\begin{figure}[!htbp]\centering\includegraphics[width=0.75\linewidth]{figures/audit.pdf}
+\caption{Observed against allowed alarm passes per year in 2024 and 2025, with exact Poisson 95\,\% intervals. Points of one measure and area share the same data.}\label{fig:audit}\end{figure}
+
+\subsection{Five failures, motion}
+
+\begin{table}[!htbp]\centering\small\setlength{\tabcolsep}{4.5pt}
+\caption{Test events at five allowed alarm passes a year. Score: highest score within 1\,km of the source in the last 90 days, and the threshold at the end. Chance: share of distant places that would count as detected.
+``Higher'': share of random places of the same size with a higher score in the 90 days.}\label{tab:events}
+\begin{tabular}{@{}lrr@{\hskip 1.4em}lrrr@{\hskip 1.4em}lrrr@{}}
+\toprule
+ & & & \multicolumn{4}{l}{Motion} & \multicolumn{4}{l}{Loss of match}\\ \cmidrule(r{1.2em}){4-7}\cmidrule{8-11}
+Event & Units & Passes & Alarm & Score & Chance & Higher & Alarm & Score & Chance & Higher\\ \midrule
+Rasuwa 2026$^a$ & 23 & 24 & no & 2.3 / 7.2 & 3\,\% & 73\,\% & no & 7.6 / 8.9 & 1\,\% & 1\,\%\\
+Chamoli 2021 & 34 & 15 & no & 2.5 / 7.4 & 0\,\% & 69\,\% & no & 2.2 / 8.2 & 0\,\% & 69\,\%\\
+Piz Scerscen 2024 & 31 & 29 & no & 4.6 / 5.4 & 10\,\% & 26\,\% & no & 3.5 / 6.9 & 7\,\% & 63\,\%\\
+Blatten 2025$^a$ & 35 & 39 & no & 5.0 / 5.6 & 12\,\% & 12\,\% & \emph{7.3\,d}$^b$ & 15.2 / 7.0 & 0\,\% & 0\,\%\\
+Brienz 2023 & 25 & 22 & no & 3.1 / 4.8 & 9\,\% & 63\,\% & no$^c$ & 3.1 / 4.5 & 7\,\% & 74\,\%\\
+\bottomrule
+\end{tabular}
+
+\smallskip\raggedright\footnotesize $^a$\,Not evaluable under the original protocol, because the archive changed shortly before the failure. Shown: secondary analysis that levels each slope across the change, added by dated amendment before
+any score near the source was computed. $^b$\,Not a valid test: the idea came from these images. $^c$\,The raw match near the source had been seen before.
+\end{table}
+
+No event was detected by motion (Table~\ref{tab:events}, Fig.~\ref{fig:events}). The sources did not stand out from random places of the same size either (Fisher's combined test over the four events tested
+at that point: $p=0.41$; Brienz, tested last, lies above the middle). With 20 alarm passes a year allowed, Blatten and Piz Scerscen would count as detected 23 and 2.5 days ahead, but so would 25\,\% and 42\,\% of the places elsewhere.
+
+\begin{figure}[!htbp]\centering\includegraphics[width=\linewidth]{figures/events.pdf}
+\caption{Highest score within 1\,km of each source (solid) and the area-wide alarm threshold (dashed) in the last 180 days. Dots: alarms.}\label{fig:events}\end{figure}
+
+\subsection{What would have been visible}
+
+We added accelerating slip to the real images at positions around the sources and reran the whole rule (Fig.~\ref{fig:limits}). If it built up over 24 days, 4\,m of slip was found in all eight cases at Piz Scerscen, in five of seven at Rasuwa and in five of ten
+at Chamoli. Slip of 2\,m was found in six of eight, none and none. (Blatten: nine and four of eleven.) Slip of 0.4\,m, the largest amount claimed for Rasuwa, was found nowhere. The miss at Rasuwa therefore says nothing for or against the published claims. It only makes slip of many metres unlikely. At Piz Scerscen, uniform slip of 4\,m or more
+over 900\,m in the last weeks is unlikely too. Detection also comes late: the median lead time for 4\,m in 24 days was 2 to 11 days.
+
+\begin{figure}[!htbp]\centering\includegraphics[width=0.5\linewidth]{figures/limits.pdf}
+\caption{Share of simulated failures that raise an alarm before the failure date, for slip that accelerates over the last 24 days. Eight, seven and ten positions.}\label{fig:limits}\end{figure}
+
+\subsection{Loss of match}\label{sec:loss}
+
+After motion had missed Blatten, we looked at the raw series there. On one track the match near the source had dropped in the last three weeks. We turned this into the second measure, froze it untuned, and required detection of at least two
+of the three events not yet looked at in this way. It detected none, so \textbf{the hypothesis is not supported}.
+
+Blatten itself gives an alarm 7.3 days before the collapse. All alarms in that area belong to one episode at the source. Two cautions apply. First, the drop that gave us the idea was mostly seasonal: near the source the match falls in every melt season
+(Fig.~\ref{fig:blatten}), which we saw only when we plotted three years. The unit that raised the alarm did fall below all its earlier May to July values, on three tracks. Second, this
+was not an early warning. Rockfalls had been accelerating for more than two weeks~\cite{kang2026}, and the village had been evacuated on 19 May~\cite{geopraevent}, two days before the first alarm pass.
+
+At Rasuwa the score came close to the threshold about three months before the failure and had returned to normal by the last pass. Only 1\,\% of places scored higher. With three events, two measures and an area that gave 11 alarm passes in eight months, we regard this as inconclusive.
+
+\begin{figure}[!htbp]\centering\includegraphics[width=0.8\linewidth]{figures/blatten.pdf}
+\caption{Match with the reference year on track 139 at Blatten. The fall in May 2025 looks like a precursor if only the last months are shown. The two earlier years show that most of it is seasonal. One Sentinel-1C image with displaced slices (2 April 2025, match 0.17) is left out.}\label{fig:blatten}\end{figure}
+
+\section{Discussion}
+
+\paragraph{Why it misses.} The rule sees slip of several metres over about a kilometre. Most reported precursors are smaller, and motion that is fast enough to see may last only days, between two passes of the satellite. The lever is
+sensitivity: radar phase where it stays coherent, longer wavelengths and denser passes, or instruments on the ground. A cleverer threshold would not help, since the sources did not rank high among random places.
+
+\paragraph{How hindsight misleads.} Three times in this work an apparent signal went away on checking. An earlier version of our software ``warned'' 45 hours before the Rasuwa failure until it was compared with the same season one year before. We first noted that the
+Chamoli source ranked in the top 3\,\% of slopes, which is what the best of 34 units reaches by chance. And the drop at Blatten was mostly seasonal. In each case the remedy was simple: another year, or random places treated the same way.
+
+\paragraph{Limitations.} The Rasuwa source lies inside the Lhende development area, although only images from 2022 and 2023 were used for design. Two areas and two years are a small audit, and quiet is not the same as verified stable. Five events were tested, two of them only by a secondary analysis, and each area has its own archive history. Source positions are approximate, most of all for Chamoli.
+The Brienz reference has only 11 to 13 images per track. Simulated slip is uniform over a square, which real failures are not. The false alarms were not checked on the ground, so some may be real motion. Slice positions explain most, but not all, of the jumps. Other processing chains for the same satellite data were not tested.
+
+\paragraph{Prospective test.} Both rules stay frozen. From 1 January 2027 the software logs each alarm with the date on which it was raised wherever the layer is switched on, to be scored later against the budget and against reported failures.
+
+\section{Conclusions}
+
+A rule on free radar amplitude images can be given a false-alarm budget for a whole mountain area, and the budget can be audited. It held in three of four audits. Under that budget the rule gave no valid detection in five real failures. Before
+motion is read from an analysis-ready archive, image pairs should be checked for equal satellite and slices. In our software both measures are shown on a map as experimental information and never trigger a warning.
+
+\section*{Data, code and use of AI}
+Code, protocols with dated amendments, a log of all results and the scripts for every figure are public~\cite{himsatcode}. Input data are public. The analysis, software and text of this draft were produced by an AI model (Claude, Anthropic) at the request of the repository owner.
+The human authors must check the work and take responsibility for it before submission.
+
+\FloatBarrier
+{\small\bibliographystyle{unsrtnat}\bibliography{refs,manual}}
+\end{document}

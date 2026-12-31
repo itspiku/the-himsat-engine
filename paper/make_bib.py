@@ -3,6 +3,7 @@
 Entries that have no registered DOI are in ``manual.bib``, each with the page they were read from.
 """
 
+import html
 import json
 import re
 import urllib.request
@@ -18,7 +19,8 @@ DOIS = {
     "ramdas2026arl": "10.48550/arXiv.2612.19498", "dandapanthula2025": "10.48550/arXiv.2501.04130",
     "bhattacharyya2026": "10.48550/arXiv.2609.27179", "volkhonskiy2017": "10.48550/arXiv.1706.03415",
     "kahn2026": "10.48550/arXiv.2608.12422", "planetary2022": "10.5281/zenodo.7261897", "gilbert2018": "10.5194/tc-12-2883-2018",
-    "kaab2023sedongpu": "10.5194/tc-17-2533-2023", "maghsoudi2022": "10.1016/j.rse.2022.113022",
+    "kaab2023sedongpu": "10.5194/tc-17-2533-2023", "maghsoudi2022": "10.1016/j.rse.2022.113022", "icimod2026": "10.53055/ICIMOD.1150", "sah2026": "10.31223/x59n5n", "sah2026limits": "10.31223/X5KZ3G",
+    "nichols2002": "10.1002/hbm.1058", "esfahani2026": "10.1029/2025GL121175",
 }
 
 
@@ -29,6 +31,11 @@ def main() -> None:
             req = urllib.request.Request(f"https://doi.org/{doi}", headers={"Accept": "application/x-bibtex; charset=utf-8"})
             bib = urllib.request.urlopen(req, timeout=40).read().decode("utf-8").strip()
             req = urllib.request.Request(f"https://doi.org/{doi}", headers={"Accept": "application/vnd.citationstyles.csl+json"})
+            bib = html.unescape(bib).replace("&", "\\&")  # registries mix HTML entities into BibTeX
+            bib = re.sub(r"month=(\w+)", lambda k: "month=" + k[1][:3].lower(), bib)
+            bib = re.sub(r"(pages=\{[^}_]*)_\w+\}", r"\1}", bib)  # "8-13_1" in one registry entry
+            bib = re.sub(r"(?i)\b(url|ISSN)=\{[^}]*\},?\s*", "", bib) if "doi=" in bib.lower() else bib
+            bib = re.sub(r"\btitle=\{(.*?)\}(?=, \w+=)", r"title={{\1}}", bib, count=1)  # keep names in capitals
             m = json.loads(urllib.request.urlopen(req, timeout=40).read())
             out.append(re.sub(r"^\s*@(\w+)\{[^,]+,", rf"@\1{{{key},", bib, count=1))
             names = [a.get("family") or a.get("literal", "?") for a in m.get("author", [])]
