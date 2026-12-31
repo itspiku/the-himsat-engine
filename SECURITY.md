@@ -16,8 +16,8 @@ impact and steps to reproduce. Maintainers aim to acknowledge reports promptly.
   `HIMSAT_ADMIN_API_KEYS`, rotate on staff changes. Rate-limit `/api/admin` at the proxy.
 - Set `HIMSAT_CORS_ORIGINS` to your own domain (the default `*` is for development only).
 - Set `HIMSAT_WEBHOOK_SECRET`. Receivers must verify the `X-HimSat-Signature` HMAC-SHA256 header.
-- Set `HIMSAT_AUTO_DISPATCH_LEVELS=[]` until you know your false-alarm rate, so that people review every alert. With
-  `high`, the default, HIGH alerts go out at once.
+- Leave `HIMSAT_AUTO_DISPATCH_LEVELS` empty (the default), so that people review every alert. With `high`, HIGH alerts go
+  out at once.
 - Run the LLM server on a private network. HimSat sends it only the alert fact sheet, never
   subscriber data.
 - Back up PostgreSQL daily. The `alerts`, `deliveries` and `risk_assessments` tables are the audit

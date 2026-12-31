@@ -188,8 +188,8 @@ results, including the failed ideas: [docs/RESEARCH_LOG.md](docs/RESEARCH_LOG.md
 * Arrival times assume a constant flood-front speed per hazard type, so they are indicative only.
   They are not a hydrodynamic model.
 * Curated infrastructure coordinates are approximate. Replace them with surveyed data.
-* Alerts are advisory. **By default HIGH alerts are sent without human review**, and the replay above shows that some
-  are false. To review every alert, set `HIMSAT_AUTO_DISPATCH_LEVELS=[]`; we recommend this for new deployments.
+* Alerts are advisory. **By default an officer has to approve every alert**, because the replay shows that some HIGH alerts
+  are false. `HIMSAT_AUTO_DISPATCH_LEVELS=high` sends HIGH alerts without review; we do not recommend it.
 
 ## Repository layout
 

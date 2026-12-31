@@ -14,7 +14,7 @@ departs from the original pitch and explains each change.
 | Nepal only | AOIs are **catchment-based and transboundary** (Tibet headwaters included). | Water crosses borders. The 2025 and 2026 Rasuwa floods both started on or across the border. |
 | Warn "downstream" | Routes the downstream path with D8 on the Copernicus DEM, runs a height-above-channel exposure test on OSM assets, and **estimates arrival time** for each settlement or hydropower plant. | "Rasuwagadhi: ~8 min" tells people what to do. "Downstream is at risk" does not. |
 | Alerts | Adds **CAP 1.2** (Common Alerting Protocol) XML/Atom feeds, alongside SMS, email and signed webhooks. | CAP is the interoperable standard used by national warning systems and aggregators. |
-| Auto send | A per-level dispatch policy. By default HIGH sends automatically and MEDIUM waits for duty-officer approval. Cooldowns and escalation apply. | Balances speed against false-alarm fatigue. Until the false-alarm rate is known, we recommend review for HIGH too. |
+| Auto send | A per-level dispatch policy. HIGH can be sent automatically and MEDIUM waits for duty-officer approval (since December 2026 every alert waits by default). Cooldowns and escalation apply. | Balances speed against false-alarm fatigue. Until the false-alarm rate is known, we recommend review for HIGH too. |
 
 ## 2. Architecture
 

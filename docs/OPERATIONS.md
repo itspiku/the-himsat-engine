@@ -50,10 +50,11 @@ acquisition. A 3-hour cycle therefore catches each new pass soon after publicati
 
 ## 3. Alert handling
 
-* **HIGH** alerts with sufficient confidence go out **without human review** by default
-  (`HIMSAT_AUTO_DISPATCH_LEVELS=high`). The hindcast shows that some are false. We recommend `[]`, so that every alert is
-  reviewed, until you know your false-alarm rate.
-* Some HIGH alerts wait for review in any case: when the evidence is older than 72 h (a new deployment, a worker that was
+* **Every alert waits for review** by default. The hindcast shows that some HIGH alerts are false. **A waiting alert reaches
+  nobody**, so somebody has to be told at once: let your monitoring call the duty officer when
+  `himsat_alerts{status="pending_review"}` in `GET /metrics` is above 0, and check the queue every day.
+* `HIMSAT_AUTO_DISPATCH_LEVELS=high` sends HIGH alerts with sufficient confidence without review. We do not recommend it until
+  you know your false-alarm rate. Even then some HIGH alerts wait: when the evidence is older than 72 h (a new deployment, a worker that was
   down), when a warning for that site was cancelled in the last 7 days, and when an alert is only renewed.
 * **MEDIUM**, low-confidence HIGH ("needs confirmation") and all-clear messages wait in the
   **review queue**: map → *Admin*, or `himsat alerts list --status pending_review`.

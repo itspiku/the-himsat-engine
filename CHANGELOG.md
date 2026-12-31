@@ -33,8 +33,10 @@ that produced them.
 - nginx and systemd deployment examples, plus a contributing guide and security policy.
 
 ### Changed
-- Hindcasts treat alerts that go out without review as sent, so that repeats and all-clears follow as in live use, and the
-  report says which alerts would have waited for an officer.
+- **Every alert now waits for an officer by default**, also HIGH ones. To keep the old behaviour, set
+  `HIMSAT_AUTO_DISPATCH_LEVELS=high`.
+- Hindcasts assume that an officer approves every alert at once. So each danger counts once, and repeats and all-clears
+  follow as in live use.
 - Monitoring prepares several map tiles at the same time (`HIMSAT_COMPUTE_WORKERS`). Results do not depend on the number.
 - Risk model `2026.12-9`: pairs that share one radar image count as one measurement of a speed-up, and a scar seen from
   several orbits counts once. Images whose slices lie more than 0.5 km apart (before: 5 km) are never paired for speed.
