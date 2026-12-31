@@ -84,6 +84,26 @@ def test_admin_approve_and_subscribers(client):
     assert client.post("/api/admin/runs", json={"aoi_id": "nope"}, headers=h).status_code == 404
 
 
+def test_the_queue_metric_empties_with_the_queue(client):
+    h = {"X-API-Key": KEY}
+    waiting = 'himsat_alerts{expired="false",kind="alert",level="high",status="pending_review"} 1.0'
+    text = client.get("/metrics").text
+    assert waiting in text and "himsat_newest_draft_timestamp 1." in text
+    pending = client.get("/api/admin/alerts", headers=h).json()[0]
+    assert client.post(f"/api/admin/alerts/{pending['id']}/cancel", json={"user": "duty officer"}, headers=h).status_code == 200
+    text = client.get("/metrics").text
+    assert "pending_review" not in text and "himsat_newest_draft_timestamp 0.0" in text
+
+
+def test_redispatch_obeys_the_switch(client, db_url):
+    from sqlalchemy import select
+
+    with session_scope(db_url) as s:
+        sent = s.scalars(select(Alert.id).where(Alert.status == "dispatched")).one()
+    r = client.post(f"/api/admin/alerts/{sent}/redispatch", headers={"X-API-Key": KEY})
+    assert r.status_code == 409 and "switched off" in r.json()["detail"]
+
+
 def test_hindcast_endpoints_and_cache_headers(client, tmp_path):
     import json as _json
 

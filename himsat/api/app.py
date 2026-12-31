@@ -34,7 +34,9 @@ def _metrics(app: FastAPI) -> None:
     req_count = Counter("himsat_http_requests_total", "HTTP requests", ["method", "route", "status"], registry=reg)
     req_time = Histogram("himsat_http_request_seconds", "HTTP latency", ["route"], registry=reg)
     sites_level = Gauge("himsat_sites", "Active sites by risk level", ["level"], registry=reg)
-    alerts_status = Gauge("himsat_alerts", "Alerts by status", ["status"], registry=reg)
+    alerts_status = Gauge("himsat_alerts", "Alerts by status, level (high_unconfirmed: HIGH with little confidence), kind and "
+                          "whether they have run out", ["status", "level", "kind", "expired"], registry=reg)
+    newest_draft = Gauge("himsat_newest_draft_timestamp", "Unix time at which the newest waiting alert was drafted (0: none)", registry=reg)
     last_run = Gauge("himsat_last_run_finished_timestamp", "Unix time of the last finished run", ["aoi"], registry=reg)
 
     @app.middleware("http")
@@ -48,14 +50,28 @@ def _metrics(app: FastAPI) -> None:
 
     @app.get("/metrics", include_in_schema=False)
     def metrics() -> Response:
-        from himsat.db.models import Alert, PipelineRun, Site
+        from collections import Counter as CounterOf
 
+        from himsat.db.models import Alert, PipelineRun, Site, utcnow
+
+        for g in (sites_level, alerts_status, last_run):
+            g.clear()  # a group that is empty now must not keep its last number
+        now = utcnow()
         with get_session_factory(app.state.settings.database_url)() as s:
             for lvl, n in s.execute(select(Site.latest_level, func.count()).where(Site.status == "active")
                                     .group_by(Site.latest_level)):
                 sites_level.labels(lvl).set(n)
-            for st, n in s.execute(select(Alert.status, func.count()).group_by(Alert.status)):
-                alerts_status.labels(st).set(n)
+            groups: CounterOf = CounterOf()
+            newest = 0.0
+            for st, lvl, kind, ends, facts, made in s.execute(select(Alert.status, Alert.level, Alert.kind, Alert.expires_at, Alert.facts,
+                                                                     Alert.created_at)):
+                unsure = lvl == "medium" and (facts or {}).get("needs_confirmation")
+                groups[st, "high_unconfirmed" if unsure else lvl, kind, str(ends is not None and ends < now).lower()] += 1
+                if st == "pending_review":
+                    newest = max(newest, made.timestamp())
+            for labels, n in groups.items():
+                alerts_status.labels(*labels).set(n)
+            newest_draft.set(newest)
             for aoi, t in s.execute(select(PipelineRun.aoi_id, func.max(PipelineRun.finished_at))
                                     .group_by(PipelineRun.aoi_id)):
                 if t:
