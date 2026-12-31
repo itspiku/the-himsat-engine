@@ -143,7 +143,7 @@ def compose(f: AlertFacts, llm: LLMClient | None, retries: int = 1,
     """Draft with the LLM, validate, fall back to templates.
 
     ``languages`` lists the languages whose text the LLM may write. Others always come from the
-    reviewed templates. Nepali defaults to templates: in testing, 7-8B open models produced
+    fixed templates. Nepali defaults to templates: in testing, 7-8B open models produced
     grammatically wrong Nepali that no automatic check can catch.
     """
     template = render(f)
@@ -163,7 +163,7 @@ def compose(f: AlertFacts, llm: LLMClient | None, retries: int = 1,
             attempts.append({"attempt": i + 1, "error": str(e)})
             break
         texts = {k: str(draft.get(k, "")).strip() for k in FIELDS}
-        for k in FIELDS:  # languages not delegated to the LLM keep the reviewed template text
+        for k in FIELDS:  # languages not delegated to the LLM keep the template text
             if k.rsplit("_", 1)[1] not in languages:
                 texts[k] = template[k]
         fixed = _fix_lengths(texts, template) if all(texts.values()) else []

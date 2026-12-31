@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Annotated, Any, Literal
 
 import yaml
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -33,7 +33,7 @@ class Settings(BaseSettings):
     log_json: bool = False
 
     # storage
-    database_url: str = f"sqlite:///{(REPO_ROOT / 'data' / 'himsat.db').as_posix()}"
+    database_url: str = ""  # empty: SQLite file in ``data_dir``
     data_dir: Path = REPO_ROOT / "data"
     config_dir: Path = REPO_ROOT / "config"
     cache_enabled: bool = True
@@ -69,7 +69,7 @@ class Settings(BaseSettings):
     llm_api_key: str = "not-needed"
     llm_timeout_s: float = 90.0
     llm_temperature: float = 0.2
-    # languages the LLM may write; others come from the native-reviewed templates
+    # languages the LLM may write; others come from the fixed templates (Nepali not yet checked by a native speaker)
     llm_languages: CsvList = Field(default_factory=lambda: ["en"])
 
     # alerting
@@ -116,6 +116,12 @@ class Settings(BaseSettings):
                 return json.loads(s)
             return [x.strip() for x in s.split(",") if x.strip()]
         return v
+
+    @model_validator(mode="after")
+    def _database_beside_data(self) -> Settings:
+        if not self.database_url:
+            self.database_url = f"sqlite:///{(self.data_dir / 'himsat.db').absolute().as_posix()}"
+        return self
 
     @property
     def cache_dir(self) -> Path:

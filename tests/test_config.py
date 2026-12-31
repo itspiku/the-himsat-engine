@@ -27,3 +27,9 @@ def test_lists_accept_commas_json_and_nothing(monkeypatch):
     for text, want in (("high,medium", ["high", "medium"]), ('["high"]', ["high"]), ("", []), ("[]", [])):
         monkeypatch.setenv("HIMSAT_AUTO_DISPATCH_LEVELS", text)
         assert Settings(_env_file=None).auto_dispatch_levels == want
+
+
+def test_the_database_follows_the_data_folder(monkeypatch, tmp_path):
+    monkeypatch.delenv("HIMSAT_DATABASE_URL", raising=False)
+    assert Settings(_env_file=None, data_dir=tmp_path).database_url == f"sqlite:///{(tmp_path / 'himsat.db').as_posix()}"
+    assert Settings(_env_file=None, data_dir=tmp_path, database_url="postgresql://x").database_url == "postgresql://x"

@@ -459,12 +459,12 @@ def insar_run(aoi_id: str, start: str = typer.Option(...), end: str = typer.Opti
 
 
 # --- slopes --------------------------------------------------------------------------------------
-slopes_app = typer.Typer(help="Accelerating slopes: slip tracking with a false-alarm budget", no_args_is_help=True)
+slopes_app = typer.Typer(help="Experimental slope layer (map only; missed every past failure that could test it)", no_args_is_help=True)
 app.add_typer(slopes_app, name="slopes")
 
 
 @slopes_app.command("update")
-def slopes_update(aoi_id: str, days: int = typer.Option(None, help="days of history to evaluate (default: 3 years)"),
+def slopes_update(aoi_id: str, days: int = typer.Option(None, help="days of history to evaluate (default: 4 years)"),
                   top: int = typer.Option(10, help="slopes to list")) -> None:
     """Fetch new radar images and test every slope for new motion. The first run takes hours."""
     from himsat.config import get_aoi
