@@ -25,6 +25,7 @@ from himsat.pipeline.monitor import CycleOptions, run_cycle
 
 log = logging.getLogger(__name__)
 NPT = timedelta(hours=5, minutes=45)
+SENSOR_NAME = {"S1": "radar (Sentinel-1)", "S2": "optical (Sentinel-2)"}
 
 
 def hindcast_dir(name: str) -> Path:
@@ -207,18 +208,52 @@ def build_report(aoi_id: str, db_url: str, start: datetime, end: datetime, event
                        "S2": sum(1 for x in scenes if x.sensor == "S2" and x.status == "processed"),
                        "skipped": sum(1 for x in scenes if x.status == "skipped"),
                        "failed": sum(1 for x in scenes if x.status == "failed")}
+        passes = [(x.sensor, x.acquired_at) for x in scenes if x.status == "processed"]
     focus = sorted([r for r in site_rows if r["distance_to_event_km"] is not None
                     and r["distance_to_event_km"] <= focus_km], key=lambda r: r["distance_to_event_km"])
     return {
         "aoi": cfg.model_dump(mode="json"), "period": [start, end], "event_time": event_time,
         "event_lonlat": event_lonlat, "generated_at": datetime.now(UTC), "scenes": scene_stats,
         "sites": site_rows, "focus_sites": [r["code"] for r in focus], "alerts": alert_rows, "change_events": ev_rows,
-        "summary": summarize(site_rows, alert_rows, ev_rows, event_time, {r["code"] for r in focus}),
+        "summary": summarize(site_rows, alert_rows, ev_rows, event_time, {r["code"] for r in focus}, passes=passes),
     }
 
 
+def _detections_after(events: list[dict], event_time: datetime, passes: list[tuple] | None) -> list[dict]:
+    """For each sensor, the first confident mass-movement detection near the source after the event.
+
+    Patches of change also appear when nothing happened, so each entry says how many earlier passes had one too.
+    Without ``passes``, only passes that left at least one change event are counted.
+    """
+    if passes is None:
+        passes = list({(e.get("sensor"), e["at"]) for e in events})
+    out = []
+    for sensor in sorted({e.get("sensor") for e in events}, key=str):
+        found: dict[datetime, float] = {}
+        patches: dict[datetime, int] = {}
+        for e in events:
+            if (e.get("sensor") == sensor and e["kind"] == "mass_movement" and e["confidence"] >= 0.7
+                    and (99 if e["distance_to_event_km"] is None else e["distance_to_event_km"]) <= 5):
+                t = _as_dt(e["at"])
+                found[t] = found.get(t, 0.0) + e.get("area_km2", 0.0)
+                patches[t] = patches.get(t, 0) + 1
+        after = [t for t in found if t > event_time]
+        if not after:
+            continue
+        first = min(after)
+        earlier = {t: a for t, a in found.items() if t <= event_time}
+        out.append({
+            "sensor": sensor, "hours": round((first - event_time).total_seconds() / 3600, 1),
+            "patches": patches[first], "area_km2": round(found[first], 2),
+            "earlier_passes": sum(1 for s, t in passes if s == sensor and _as_dt(t) <= event_time),
+            "earlier_passes_with_detection": len(earlier),
+            "largest_earlier_area_km2": round(max(earlier.values(), default=0.0), 2),
+        })
+    return sorted(out, key=lambda d: d["hours"])
+
+
 def summarize(sites: list[dict], alerts: list[dict], events: list[dict], event_time, focus: set[str],
-              source_km: float = 2.0, warning_days: float = 30.0) -> dict:
+              source_km: float = 2.0, warning_days: float = 30.0, passes: list[tuple] | None = None) -> dict:
     """Headline evaluation.
 
     A *warning* is a MEDIUM/HIGH alert for a site within ``source_km`` of the source issued in the
@@ -233,9 +268,7 @@ def summarize(sites: list[dict], alerts: list[dict], events: list[dict], event_t
     first = min(at_source, key=lambda a: a["available_at"]) if at_source else None
     src_levels = [s["max_pre_event"]["level"] for s in sites if s["code"] in near and s["max_pre_event"]]
     rank = {"low": 0, "medium": 1, "high": 2}
-    post_mm = sorted([e for e in events if e["kind"] == "mass_movement" and e["confidence"] >= 0.7
-                      and (e["distance_to_event_km"] or 99) <= 5 and _as_dt(e["at"]) > event_time],
-                     key=lambda e: e["at"])
+    detections = _detections_after(events, event_time, passes)
     return {
         "warned_before_event": bool(at_source),
         "first_warning_lead_time_h": first["lead_time_h"] if first else None,
@@ -243,8 +276,8 @@ def summarize(sites: list[dict], alerts: list[dict], events: list[dict], event_t
         "max_pre_event_level_near_source": max(src_levels, key=lambda lv: rank.get(lv, -1)) if src_levels else None,
         "pre_event_alerts_elsewhere": len(elsewhere),
         "pre_event_alerts_elsewhere_by_level": {lv: sum(a["level"] == lv for a in elsewhere) for lv in ("medium", "high")},
-        "post_event_detection_h": round((_as_dt(post_mm[0]["at"]) - event_time).total_seconds() / 3600, 1)
-        if post_mm else None,
+        "post_event_detection_h": detections[0]["hours"] if detections else None,
+        "post_event_detections": detections,
     }
 
 
@@ -292,9 +325,12 @@ def render_markdown(r: dict) -> str:
         el = sm["pre_event_alerts_elsewhere_by_level"]
         L.append(f"- **Pre-event alerts elsewhere** (potential false alarms; MEDIUM alerts are held for review): "
                  f"{sm['pre_event_alerts_elsewhere']} ({el['high']} HIGH, {el['medium']} MEDIUM).")
-        if sm["post_event_detection_h"] is not None:
-            L.append(f"- **Event detected after it happened:** confident radar mass-movement detection near the "
-                     f"source {sm['post_event_detection_h']:.0f} h after the event.")
+        for d in sm["post_event_detections"]:
+            L.append(f"- **First confident change near the source after the event, {SENSOR_NAME.get(d['sensor'], d['sensor'])}:** "
+                     f"image taken {d['hours']:.0f} h after it, {d['patches']} patch{'es' if d['patches'] > 1 else ''}, "
+                     f"{d['area_km2']:.2f} km² within 5 km. Such patches also appear without an event: "
+                     f"{d['earlier_passes_with_detection']} of {d['earlier_passes']} earlier passes had one, "
+                     f"at most {d['largest_earlier_area_km2']:.2f} km² in a pass.")
         L.append("")
     L.append("## Alerts the system would have issued\n")
     if not r["alerts"]:

@@ -37,6 +37,31 @@ def test_summary_reports_a_miss():
     assert s["max_pre_event_level_near_source"] == "low" and s["post_event_detection_h"] is None
 
 
+def test_detections_after_the_event_name_the_sensor_and_the_background_rate():
+    def ev(sensor, hours, area, conf=0.9, km=1.0):
+        return {"kind": "mass_movement", "sensor": sensor, "at": EVENT + timedelta(hours=hours), "confidence": conf,
+                "distance_to_event_km": km, "area_km2": area}
+
+    events = [ev("S2", 26, 0.08), ev("S1", 58, 0.9), ev("S1", 58, 1.9), ev("S1", 100, 0.3), ev("S1", 58, 9, km=8.0),
+              ev("S1", -300, 0.5), ev("S1", -300, 0.6), ev("S1", -600, 0.2), ev("S1", -900, 5.0, conf=0.6),
+              ev("S1", 58, 0.1, km=0.0)]
+    passes = [("S1", EVENT + timedelta(hours=h)) for h in (-900, -600, -300, -100, 58, 100)]
+    passes += [("S2", EVENT + timedelta(hours=h)) for h in (-50, 26)]
+    s = summarize([], [], events, EVENT, set(), passes=passes)
+    assert s["post_event_detection_h"] == 26.0
+    optical, radar = s["post_event_detections"]
+    assert optical == {"sensor": "S2", "hours": 26.0, "patches": 1, "area_km2": 0.08, "earlier_passes": 1,
+                       "earlier_passes_with_detection": 0, "largest_earlier_area_km2": 0.0}
+    assert radar == {"sensor": "S1", "hours": 58.0, "patches": 3, "area_km2": 2.9, "earlier_passes": 4,
+                     "earlier_passes_with_detection": 2, "largest_earlier_area_km2": 1.1}
+    r = {"aoi": {"name": "Test"}, "period": [EVENT, EVENT], "event_time": EVENT, "event_lonlat": [85.5, 28.3],
+         "scenes": {"S1": 6, "S2": 2, "skipped": 0, "failed": 0}, "sites": [], "focus_sites": [], "alerts": [],
+         "change_events": [], "summary": s}
+    md = render_markdown(r)
+    assert "optical (Sentinel-2):** image taken 26 h after it, 1 patch," in md
+    assert "radar (Sentinel-1):** image taken 58 h after it, 3 patches" in md and "2 of 4 earlier passes" in md
+
+
 def test_summary_without_event_counts_alerts():
     assert summarize([], [_alert("G1", 5)], [], None, set()) == {"alerts": 1}
 
