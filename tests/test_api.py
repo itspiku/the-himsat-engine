@@ -132,3 +132,31 @@ def test_slope_evidence_layer(client, tmp_path):
     p.parent.mkdir(parents=True)
     p.write_text('{"type": "FeatureCollection", "features": [{"type": "Feature"}], "properties": {}}')
     assert len(client.get("/api/slopes", params={"aoi": "rasuwa-lhende"}).json()["features"]) == 1
+
+
+def test_health_sees_one_dead_area_among_healthy_ones(db_url):
+    from datetime import UTC, datetime, timedelta
+
+    from fastapi.testclient import TestClient
+
+    from himsat.api.app import create_app
+    from himsat.db.models import PipelineRun
+    from himsat.db.session import session_scope
+
+    now = datetime.now(UTC)
+    with session_scope(db_url) as s:
+        s.add(PipelineRun(aoi_id="alive", kind="monitor", status="ok", started_at=now, finished_at=now))
+        s.add(PipelineRun(aoi_id="dead", kind="monitor", status="ok", started_at=now - timedelta(days=5),
+                          finished_at=now - timedelta(days=5)))
+        s.add(PipelineRun(aoi_id="dead", kind="monitor", status="failed", started_at=now, finished_at=now))
+    h = TestClient(create_app(Settings(database_url=db_url))).get("/api/health").json()
+    assert h["status"] == "degraded" and h["monitoring"]["areas"]["dead"]["stale"]
+    assert not h["monitoring"]["areas"]["alive"]["stale"]
+
+
+def test_run_dates_without_a_time_zone_are_utc():
+    from datetime import UTC, datetime
+
+    from himsat.api.schemas import RunIn
+
+    assert RunIn(aoi_id="a", start="2026-08-01").start == datetime(2026, 8, 1, tzinfo=UTC)

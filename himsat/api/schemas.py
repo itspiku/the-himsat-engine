@@ -3,7 +3,9 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+from himsat.util import utc
 
 
 class AlertOut(BaseModel):
@@ -63,3 +65,8 @@ class RunIn(BaseModel):
     start: datetime | None = None
     end: datetime | None = None
     dispatch: bool = True
+
+    @field_validator("start", "end")
+    @classmethod
+    def _utc(cls, v: datetime | None) -> datetime | None:
+        return utc(v) if v is not None else None  # "2026-08-01" has no time zone

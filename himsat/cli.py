@@ -109,6 +109,7 @@ def run(aoi_id: str,
 @app.command()
 def watch(aoi_ids: list[str], interval_minutes: int = typer.Option(None, help="default from settings")) -> None:
     """Run monitoring cycles forever (for a container / systemd service)."""
+    from himsat.alerts.service import send_due
     from himsat.maintenance import prune
     from himsat.pipeline.monitor import CycleOptions, run_cycle
 
@@ -130,7 +131,13 @@ def watch(aoi_ids: list[str], interval_minutes: int = typer.Option(None, help="d
             last_prune = time.monotonic()
         sleep = max(60.0, interval - (time.monotonic() - t0))
         log.info("next cycle in %.0f min", sleep / 60)
-        time.sleep(sleep)
+        wake = time.monotonic() + sleep
+        while (left := wake - time.monotonic()) > 0:
+            time.sleep(min(left, 300.0))
+            try:
+                send_due()  # a gateway that was down must not hold an alert back until the next cycle
+            except Exception:
+                log.exception("repeating failed deliveries failed")
 
 
 @app.command()
@@ -298,17 +305,10 @@ def alerts_cancel(alert_id: int, user: str = typer.Option(...)) -> None:
 
 @alerts_app.command("retry")
 def alerts_retry() -> None:
-    """Retry failed deliveries of dispatched alerts."""
-    from sqlalchemy import select
+    """Repeat failed deliveries of alerts that are still in force (`himsat watch` also does this)."""
+    from himsat.alerts.service import send_due
 
-    from himsat.alerts.service import dispatch_alert
-    from himsat.db.models import Alert, Delivery
-    from himsat.db.session import session_scope
-
-    with session_scope() as s:
-        ids = {d.alert_id for d in s.scalars(select(Delivery).where(Delivery.status == "failed"))}
-        for i in ids:
-            console.print(i, dispatch_alert(s, s.get(Alert, i)))
+    console.print(send_due())
 
 
 # --- subscribers ------------------------------------------------------------------------------

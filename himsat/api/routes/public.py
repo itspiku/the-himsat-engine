@@ -40,17 +40,24 @@ def _site_props(s: Site) -> dict:
 
 @router.get("/health")
 def health(db: Session = Depends(get_db), settings: Settings = Depends(get_settings_dep)) -> dict:
-    """Liveness plus data freshness: 'degraded' when monitoring has not finished a run recently."""
+    """Liveness plus data freshness: 'degraded' when any monitored area has had no successful run recently."""
     db.execute(select(1))
     now = datetime.now(UTC)
     last = db.scalar(select(PipelineRun).order_by(PipelineRun.started_at.desc()).limit(1))
-    last_ok = db.scalar(select(func.max(PipelineRun.finished_at)).where(PipelineRun.kind.in_(("monitor", "backfill")),
-                                                                        PipelineRun.status.in_(("ok", "partial"))))
     max_age = timedelta(minutes=2 * settings.schedule_interval_minutes)
-    stale = last_ok is None or now - last_ok > max_age
+    good = (PipelineRun.kind.in_(("monitor", "backfill")), PipelineRun.status.in_(("ok", "partial")))
+    finished = dict(db.execute(select(PipelineRun.aoi_id, func.max(PipelineRun.finished_at)).where(*good)
+                               .group_by(PipelineRun.aoi_id)).all())
+    # areas monitored within the last month; one that was given up on purpose drops out after that
+    watched = set(db.scalars(select(PipelineRun.aoi_id).where(
+        PipelineRun.kind == "monitor", PipelineRun.started_at >= now - timedelta(days=30)).distinct()))
+    areas = {a: {"last_finished": finished[a].isoformat() if finished.get(a) else None,
+                 "stale": finished.get(a) is None or now - finished[a] > max_age} for a in sorted(watched | set(finished))}
+    last_ok = max(finished.values(), default=None)
+    stale = last_ok is None or now - last_ok > max_age or any(areas[a]["stale"] for a in watched)
     return {"status": "degraded" if stale else "ok", "version": __version__, "time": now.isoformat(),
             "monitoring": {"last_finished": last_ok.isoformat() if last_ok else None, "stale": stale,
-                           "max_age_minutes": int(max_age.total_seconds() // 60)},
+                           "max_age_minutes": int(max_age.total_seconds() // 60), "areas": areas},
             "last_run": {"aoi": last.aoi_id, "status": last.status, "started_at": last.started_at,
                          "finished_at": last.finished_at} if last else None}
 
