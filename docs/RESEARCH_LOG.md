@@ -329,7 +329,42 @@ At Piz Scerscen a uniform slip of 4 m or more over a 900 m patch in the last wee
 `research/exp_satellite_pairs.py` runs the production speed code on all pairs of 5 – 40 days. Spread of 1 km cell
 displacements across the scene: Lhende 0.49 m for pairs of one satellite and 1.53 m for mixed pairs; Blatten
 0.76 m and 4.67 m. The error is the same in every mixed pair, so stacking does not average it out. Fixed on 31
-December 2026 (risk model `2026.12-8`): speed only within one satellite.
+December 2026, see 11b.
+
+### Finding 11b: the jumps follow the archive's slices (`research/slices.py`)
+
+**Not our discovery.** Users of the archive reported jumps after platform changes and traced them to slice
+boundaries in July – August 2026, and later to how ground range is computed per slice (github.com/microsoft/PlanetaryComputer,
+issues 492 and 519). We found them independently from the images, and add: where they fall in our series, how
+large the false motion is, and what it does to an alarm rule.
+
+Position of the slice that covers the area centre, from the catalogue only:
+
+| Jump found from the images | Slices on that date |
+|---|---|
+| Lhende R19, July 2022, 3.7 m | moved 25 km on 21 July 2022 |
+| Lhende R121, October 2020, 7.2 m, and July 2022, 7.7 m | moved 150 km on 18 October 2020 and 74 km on 28 July 2022 |
+| Lhende R121 2019 – 20, S1A / S1B alternating | 114 km apart, alternating |
+| Lhende R85, 5 May 2026, 9.1 m, **same satellite** | moved 17 km that day |
+| Lhende R85, December 2021, 6.4 m | **no change: not explained** |
+| Lhende R19 / R121, 1A to 1D, 1.6 and 2.2 m | 1 – 2 km: **not explained by slices** |
+
+No slice change on any track of the events that could be tested strictly (Chamoli 56 and 129 after April 2018,
+Piz Scerscen, Brienz). False motion of pairs at Blatten grows with the distance between slices (rank correlation
+0.73, 73 pairs from four tracks, so not 73 independent values):
+
+| Slices apart | Pairs | Median spread of 1 km cells |
+|---|---|---|
+| same (one satellite) | 48 | 0.76 m |
+| 5 – 30 km | 14 | 2.48 m |
+| 30 – 90 km (one track) | 9 | 6.47 m |
+| over 90 km (one track) | 2 | 12.15 m |
+
+The alerting pipeline therefore needs the same satellite **and** slices within 5 km (risk model `2026.12-8`). A rule on the
+satellite alone, our first fix, would have paired across 5 May 2026.
+
+For Blatten's loss of match (finding 12) this is not the cause: the fall on track 139 shows in 1A images, whose slices did
+not move, as well as in 1C images.
 
 ### Finding 12 and protocol 2: loss of match (`research/PROTOCOL_MATCH.md`, `research/match_loss.py`)
 
