@@ -2,7 +2,7 @@
 
 **Open-source satellite early warning for Himalayan glacier, glacial-lake and ice/rock-slope hazards.**
 
-HimSat watches every glacier, glacial lake and steep ice/rock slope in a catchment. It uses free
+HimSat monitors mapped glaciers (≥ 0.5 km²), glacial lakes (≥ 0.005 km²) and steep high slopes in a catchment. It uses free
 Copernicus **Sentinel-1 radar**, which sees through monsoon cloud, and **Sentinel-2 optical**
 imagery. It maps lakes, measures how fast ice and rock move, detects fresh avalanche and landslide
 scars, traces the downstream flood path to every settlement and hydropower plant, and issues
@@ -10,12 +10,11 @@ bilingual **Nepali/English** warnings with arrival-time estimates by SMS, e-mail
 and the **CAP 1.2** standard feed.
 
 It was built in response to the 26 August 2026 Lhende Khola rock-ice avalanche and debris flood
-(Rasuwa–Trishuli corridor). Nobody was watching the upstream ice. HimSat makes watching it
-automatic, cheap and transboundary.
+(Rasuwa–Trishuli corridor). HimSat makes *looking* at the upstream ice automatic, cheap and transboundary.
 
-> **Status:** v1.0. The full pipeline runs on real archive data, with tests, Docker deployment
-> and docs. See [Validation & limitations](#validation--limitations) for what the system can and
-> cannot detect before operational use.
+> **Status:** v1.0, a research system. **Replayed on the archive, it gave no warning before the 26 August 2026
+> event, and it has not yet predicted any real slope failure.** Do not use it as the only basis for a decision
+> about safety. See [Validation & limitations](#validation--limitations).
 
 ---
 
@@ -57,7 +56,8 @@ python -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activ
 pip install -e ".[dev]"                            # add ,ml for Prithvi/SAM (needs PyTorch)
 himsat db upgrade
 himsat aoi init rasuwa-lhende                      # assets + glacier inventory
-himsat run rasuwa-lhende --start 2026-09-01 --no-dispatch
+himsat run rasuwa-lhende --start 2026-09-01 --end 2026-09-15 --no-dispatch   # downloads about two weeks of images
+(cd web && npm install && npm run build)           # builds the map (needs Node.js)
 himsat serve                                       # API + map on http://localhost:8000
 ```
 
@@ -66,11 +66,14 @@ Web map development: `cd web && npm install && npm run dev` (proxies `/api` to :
 ### Hindcast the 26 August 2026 event
 
 ```bash
+python scripts/extend_hindcast_baseline.py rasuwa-lhende my-check 2025-05-01 2025-10-05   # last year's season first
 himsat hindcast rasuwa-lhende --start 2026-03-01 --end 2026-09-10 \
-  --event-time 2026-08-26T02:52:00+00:00 --event-lon 85.5282 --event-lat 28.2881 --name rasuwa-2026
+  --event-time 2026-08-26T02:52:00+00:00 --event-lon 85.5282 --event-lat 28.2881 --name my-check
 ```
 
-The report is written to `data/hindcasts/rasuwa-2026/report.md`. Open the map's **Hindcast** tab to replay it.
+Do not leave out the first step: without it, speeds are compared with spring, and ordinary summer motion can look like a
+warning. Both steps download many images and take several hours. The report is written to
+`data/hindcasts/my-check/report.md`. Open the map's **Hindcast** tab to replay it.
 
 ### Production
 
@@ -78,8 +81,11 @@ The report is written to `data/hindcasts/rasuwa-2026/report.md`. Open the map's 
 cp .env.example .env && $EDITOR .env
 docker compose up -d                              # PostgreSQL + API/map + monitoring worker
 docker compose --profile llm up -d ollama         # optional self-hosted LLM
-docker compose exec api himsat subscribers import config/subscribers.yaml   # your alert roster
+docker compose cp config/subscribers.yaml api:/app/config/                  # your alert roster
+docker compose exec api himsat subscribers import config/subscribers.yaml
 ```
+
+`config/` is copied into the image, so rebuild it after changing `aois.yaml` or `risk.yaml`.
 
 Without Docker, see `deploy/systemd/` and `deploy/nginx.conf`. Operations, housekeeping
 (`himsat admin prune`), health/freshness monitoring and InSAR setup are in
@@ -91,7 +97,7 @@ Without Docker, see `deploy/systemd/` and `deploy/nginx.conf`. Operations, house
 
 | Component | Model | Role | Without it |
 |---|---|---|---|
-| Segmentation | Prithvi-EO-2.0-100M-TL + light decoder, fine-tuned (`himsat ml build-dataset`, `himsat ml train`): val mIoU 0.70 vs held-out weak labels | water, snow/ice, **debris-covered ice** (invisible to spectral rules) | physics rules |
+| Segmentation | Prithvi-EO-2.0-100M-TL + light decoder, fine-tuned (`himsat ml build-dataset`, `himsat ml train`): agreement score (mIoU) 0.70 with automatic labels, not with ground truth. The trained file is not in this repository | water, snow/ice, **debris-covered ice** (invisible to spectral rules) | physics rules |
 | Outline refinement | SAM (ViT-B) with box prompts, accepted only if IoU ≥ 0.6 with the coarse mask | sharper lake areas | coarse outlines |
 | Anomaly detection | statistical (watch cells, InSAR series, z-scores, cross-orbit confirmation) | what is unusual for *this* slope | – |
 | Risk model | explainable evidence combination | why a site is red | – |
@@ -109,7 +115,7 @@ number, or text in the wrong script. A rejected draft gets one repair attempt, t
 deterministic template is used. Tested with Qwen3-8B (Q4): its first drafts omitted the arrival
 time, and given empty facts it invented "within 24 hours", a false emergency number and a fake
 URL. The validator caught all of these. Its Nepali was grammatically wrong in ways no automatic
-check can catch, so **Nepali text comes from the reviewed templates by default**
+check can catch, so **Nepali text comes from fixed templates by default** (not yet checked by a native speaker)
 (`HIMSAT_LLM_LANGUAGES=en`). Enable LLM Nepali only after native-speaker evaluation of your model.
 
 ---
@@ -127,7 +133,7 @@ report: [data/hindcasts/rasuwa-2026/report.md](data/hindcasts/rasuwa-2026/report
 |---|---|
 | Warning before the event? | **No.** No MEDIUM/HIGH alert within 2 km of the source in the 30 days before. The highest pre-event status there was LOW. |
 | False alarms | **2** pre-event alerts elsewhere in six months (1 HIGH, 1 MEDIUM, both on Lirung Glacier in the Langtang valley, a different catchment, unverified). Over the quiet 2025 season (May–Oct), 2 MEDIUM alerts. |
-| Detection after the event | First confident change within 5 km of the source: optical image taken **26 h** after the event (one small patch, 0.08 km²), radar image taken **58 h** after it (9 patches, 2.8 km²). Such patches are common in the monsoon: 14 of the 40 earlier radar passes had at least one, up to 1.4 km² in a pass, so one patch alone proves little. Post-event MEDIUM alerts followed for the lakes and the landslide downstream. |
+| Detection after the event | First confident change within 5 km of the source: optical image taken **26 h** after the event (one small patch, 0.08 km²), radar image taken **58 h** after it (9 patches, 2.8 km²). Such patches are common in the monsoon: 14 of the 40 earlier radar passes had at least one, up to 1.4 km² in a pass, so one patch alone proves little. The first alerts (MEDIUM, for a lake and a landslide about 5 km away) came **5.1 days** after the event and would have waited for an officer. |
 
 What the replay taught us. Each row is a model version that we built, measured and revised:
 
@@ -144,12 +150,13 @@ false alarms came from per-pair error estimates that understate the real scatter
 (snow, decorrelation, orbit effects). The current model uses each site's own measured repeatability
 as its noise floor.
 
-**Conclusion:** Sentinel-1 offset tracking (detection limit ≈ 2–5 cm/day over ~1 km²) did not see a
+**Conclusion:** Sentinel-1 offset tracking (alarms need at least 5 cm/day over ~1 km²) did not see a
 precursor to this collapse. Whether there was one to see is disputed: published estimates range from no
 site-specific signal, through ~10 mm/month, to 40 cm in seven weeks
-([sources](docs/RESEARCH_LOG.md)). HimSat's value for events like this one rests on more sensitive
-measurement (the optional **InSAR step** needs a NASA Earthdata login), fast post-event detection and
-downstream warning. Offset tracking remains useful for surges and fast slope failures.
+([sources](docs/RESEARCH_LOG.md)). For events like this one, HimSat would need more sensitive
+data (the optional **InSAR step** needs a NASA Earthdata login). Today it can map changes in the days after an event,
+which is not fast enough to warn people downstream. Offset tracking may help with glacier surges and other fast,
+lasting motion.
 
 ### Can free radar images warn before a slope fails?
 
@@ -161,15 +168,16 @@ the idea, and the village had already been evacuated.
 * At the Rasuwa source, 2 m of slip in 24 days would have stayed invisible, and 4 m would have been found in 5 of 7
   simulated cases. **A quiet slope on the map is not a safe slope.**
 * The radar archive itself creates false motion of metres between images from different satellites or differently cut
-  orbit slices. HimSat no longer measures speed between such images.
+  orbit slices. HimSat no longer measures speed between such images. It also places some images of one satellite in two
+  different positions, which still causes false alarms ([finding 13](docs/RESEARCH_LOG.md)).
 
 Paper draft (not peer reviewed): [paper/paper.pdf](paper/paper.pdf). Protocols: [research/](research/). All
 results, including the failed ideas: [docs/RESEARCH_LOG.md](docs/RESEARCH_LOG.md).
 
 ### Limitations
 
-* Sentinel-1 offset tracking + watch-cell stacking detects ≈ 2–5 cm/day of coherent motion over
-  ~1 km². Slower precursors need the optional InSAR
+* Offset tracking raises a speed alarm only for motion of at least 5 cm/day over ~1 km², at least twice the
+  baseline, seen on two orbits. Slower precursors need the optional InSAR
   step (`HIMSAT_INSAR_ENABLED`, free NASA Earthdata login). That step is implemented and unit-tested,
   but it hasn't been run against live HyP3 jobs in this repository because it needs credentials.
 * Optical evidence (cracks, turbidity, lake outlines) is unavailable under monsoon cloud. Radar
@@ -177,7 +185,8 @@ results, including the failed ideas: [docs/RESEARCH_LOG.md](docs/RESEARCH_LOG.md
 * Arrival times assume a constant flood-front speed per hazard type, so they are indicative only.
   They are not a hydrodynamic model.
 * Curated infrastructure coordinates are approximate. Replace them with surveyed data.
-* Alerts are advisory. HIGH alerts can be auto-dispatched; everything else goes through a duty officer.
+* Alerts are advisory. **By default HIGH alerts are sent without human review**, and the replay above shows that some
+  are false. To review every alert, set `HIMSAT_AUTO_DISPATCH_LEVELS=[]`; we recommend this for new deployments.
 
 ## Repository layout
 

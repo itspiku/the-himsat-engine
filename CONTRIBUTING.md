@@ -19,6 +19,7 @@ cd web && npm install && npm run build            # type-check + build the map
    `model_version` in `risk.yaml`. Rerun the reference hindcast and include the before/after alert
    counts and lead times in the PR:
    ```bash
+   python scripts/extend_hindcast_baseline.py rasuwa-lhende pr-check 2025-05-01 2025-10-05   # last year's season first
    himsat hindcast rasuwa-lhende --start 2026-03-01 --end 2026-09-10 \
      --event-time 2026-08-26T02:52:00+00:00 --event-lon 85.5282 --event-lat 28.2881 --name pr-check
    himsat reassess rasuwa-lhende --hindcast pr-check   # after risk-only changes (no imagery reprocessing)
