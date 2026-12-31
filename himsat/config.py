@@ -13,13 +13,16 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 import yaml
 from pydantic import BaseModel, Field, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+
+# "a,b" or ["a","b"]; NoDecode keeps pydantic-settings from demanding JSON before ``_split_csv`` runs
+CsvList = Annotated[list[str], NoDecode]
 
 
 class Settings(BaseSettings):
@@ -67,11 +70,11 @@ class Settings(BaseSettings):
     llm_timeout_s: float = 90.0
     llm_temperature: float = 0.2
     # languages the LLM may write; others come from the native-reviewed templates
-    llm_languages: list[str] = Field(default_factory=lambda: ["en"])
+    llm_languages: CsvList = Field(default_factory=lambda: ["en"])
 
     # alerting
     dispatch_enabled: bool = True
-    auto_dispatch_levels: list[str] = Field(default_factory=lambda: ["high"])
+    auto_dispatch_levels: CsvList = Field(default_factory=lambda: ["high"])
     public_base_url: str = "http://localhost:8000"
     emergency_hotline: str = "100"
     alert_sender_name: str = "HimSat Engine"
@@ -94,8 +97,8 @@ class Settings(BaseSettings):
     webhook_secret: str | None = None
 
     # API
-    admin_api_keys: list[str] = Field(default_factory=list)  # sha256 hex digests of admin keys
-    cors_origins: list[str] = Field(default_factory=lambda: ["*"])
+    admin_api_keys: CsvList = Field(default_factory=list)  # sha256 hex digests of admin keys
+    cors_origins: CsvList = Field(default_factory=lambda: ["*"])
     web_dist_dir: Path = REPO_ROOT / "web" / "dist"
 
     # scheduler
