@@ -126,7 +126,8 @@ model or processor); the catalogue metadata do not flag it. Consequences:
 
 - pairs and references must stay within one version, or they report false slips;
 - the first evaluation of `slip.py` was unfair to it, because its references mixed versions;
-- the 2025 baseline season and the 2026 images used by v1.0 fall inside one version on track 19.
+- the 2025 baseline season and the 2026 images used by v1.0 fall inside one version on track 19. *(Corrected later: not
+  true after June 2026, see held-out test 1 and finding 13. The published 2026.10-7 hindcast contained false motion.)*
 
 ### Finding 3: the nominal alarm budget fails on real slopes without further care
 
@@ -402,10 +403,56 @@ against 0.61). Highest score near the source from April to mid July: 3.5 in 2023
 real surface change of the last week, when large rockfalls from the Kleines Nesthorn onto the glacier were already being watched from
 the ground.
 
+### Replay with the corrected pairing: not what we expected (radar only, before the 2025 baseline)
+
+We had expected that measuring speed only between images of one satellite and one slice cut (finding 11) would remove the
+two false alarms of July 2026. In a radar-only replay it did the opposite: **0 alerts before the event with the old rule, 2 with
+the corrected one** (glacier LHD-G0044 MEDIUM; slope near Lirung Glacier, 85.5375 E 28.2468 N, HIGH, the same place as in
+the published hindcast). Neither rule warned near the source.
+
+The old rule was quiet by luck. Its mixed pairs added false uphill motion, which cancelled false downhill motion in the
+rest. The comparison was stopped at that point: it also was not a fair one, because the 2025 season was loaded after 2026, and
+sites that only become significant with that baseline are not created afterwards. The final replay loads 2025 first.
+
+### Finding 13: one satellite, one slice cut, and still two positions (`research/geocoding_states.py`)
+
+The remaining false motion comes from the Sentinel-1D images themselves. On two of three orbits they sit in at least two
+different positions on steep slopes and jump back and forth between them.
+
+| Orbit (10 Jun – 10 Sep 2026) | Spread of cell displacement per pair | Related maps among pairs that share no image (rank correlation above 0.5 or below −0.5) |
+|---|---|---|
+| 85 | 0.25 – 0.49 m | 0 % of 67 (−0.11 to +0.40) |
+| 19 | 0.23 – 0.92 m | 58 % of 52 (−0.83 to +0.80) |
+| 121 | 0.32 – 1.58 m | 15 % of 40 (−0.78 to +0.85) |
+
+Two pairs without a common image should not show the same map, and a slope does not move back uphill. LHD-G0044 on orbit
+121: +3.9 m from 2 to 14 July, −4.9 m to 26 July, +5.0 m to 7 August, but −0.4 m from 2 to 26 July. Both alerts of 14 July rest on such
+pairs from two orbits, so the test "seen on two orbits" confirmed one artefact with another.
+
+What we do about it:
+
+- The limit for "the same slice cut" was too loose. Slices of one cut lie within 0.1 km of each other, different cuts at least
+  2 km apart (796 pairs of 99 images), and the limit was 5 km. One pass of 1 May 2025, cut 2.5 km away, had brought 6 – 8 m of false
+  spread into the baseline. The limit is now 0.5 km.
+- **The two positions are not filtered out yet.** The spread of a pair separates them well in this summer, but snow
+  widens it too, and a limit chosen on these images would be tuned to remove these two alerts. It has to be set on other
+  areas and years first (next step 1).
+- Larger error bars do not help. They are already 1.3 to 3 times the observed spread; the error is systematic, not random.
+
+The cause inside the archive's processing is unknown to us. The slope layer removes patterns shared by a whole scene, so it is
+less exposed, but it has not been tested against this.
+
+### Review of the whole project (31 December 2026)
+
+Eight independent AI reviews (code, statistics, paper, documentation, literature, map, clean install, these alerts). Besides
+many smaller things they found that a failing SMS gateway could erase an alert, that an old alert could silence later ones for ever,
+that alerts could overstate the time to the first place, and that the "radar" detection 26 h after the event was an
+optical image. All are fixed and tested (see the changelog).
+
 ## Next steps (current)
 
-1. Replay the Rasuwa season with the corrected pairing (same satellite, same slices) and compare it with the old rule.
-   Update `data/hindcasts/rasuwa-2026` and the README with whatever comes out.
+1. **Filter the archive's position changes** (finding 13). Choose the rule and its limit on Khumbu and the Alps, 2022 – 2025,
+   freeze it, and only then apply it to Rasuwa 2026.
 2. **Prospective test.** Set `HIMSAT_SLOPES_ENABLED=true` and run `himsat slopes update rasuwa-lhende` once. From then on
    every alarm is appended to `slopes/alarms.jsonl` with the date it was raised. Do not change the rule. Score it after
    one year: alarm passes against the budget of 5, and alarms against reported slope failures.
