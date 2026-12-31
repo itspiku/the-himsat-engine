@@ -77,6 +77,9 @@ def main() -> None:
     if not re.fullmatch(r"[a-z0-9-]+", a.name):
         raise SystemExit("the name may contain a-z, 0-9 and -")
     if a.what == "push":
+        for text in [*a.run, *a.output, *a.env]:  # Git Bash on Windows turns /tmp/... into C:/...: use MSYS_NO_PATHCONV=1
+            if re.search(r"(^|[=\s])[A-Za-z]:[/\\]", text):
+                raise SystemExit(f"this is a Windows path, not one on Kaggle: {text}")
         push(a)
     elif a.what == "status":
         subprocess.check_call([*CLIENT, "kernels", "status", f"{a.user}/{a.name}"])
