@@ -82,7 +82,9 @@ class LLMClient:
             try:
                 r.raise_for_status()
                 content = r.json()["choices"][0]["message"]["content"]
-            except (httpx.HTTPError, KeyError, IndexError, ValueError) as e:
+                if not isinstance(content, str):
+                    raise ValueError("the reply has no text")
+            except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as e:
                 raise LLMError(f"LLM request failed: {e}; body={r.text[:300]}") from e
             self._mode = mode
             return parse_json_object(content)

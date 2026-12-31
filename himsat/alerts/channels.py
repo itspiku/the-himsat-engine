@@ -44,6 +44,12 @@ class SmsChannel:
         return False
 
     def send(self, to: str, msg: Message) -> str:
+        try:
+            return self._send(to, msg)
+        except (httpx.HTTPError, ValueError) as e:  # timeouts, refused connections, unreadable answers
+            raise ChannelError(f"SMS: {type(e).__name__}: {e}") from e
+
+    def _send(self, to: str, msg: Message) -> str:
         if self.s.sms_provider == "sparrow":
             # Sparrow SMS (Nepal): https://docs.sparrowsms.com — Unicode text is supported
             r = httpx.post(self.s.sparrow_url, data={"token": self.s.sparrow_token, "from": self.s.sparrow_from,
