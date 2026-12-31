@@ -40,3 +40,21 @@ setting is tried.
 pairs.** If fewer than 10 artificial pairs exist in the tests, the result is "not testable" and the rule is not adopted. Then the change is applied to the
 alerting pipeline with a new model version, and the Rasuwa replay is repeated and reported whatever it shows. If the rule fails, it is
 recorded as failed and nothing changes.
+
+## Result (31 December 2026): passed, narrowly; not in use
+
+Limit from the development areas: q > 0.5 (`results/positions_rule.json`).
+
+| | Rejected artificial pairs | Rejected clean pairs |
+|---|---|---|
+| Needed | at least 70 % | at most 15 % |
+| Khumbu 2026 | 9 of 10 | 3 of 111 |
+| Lhende 2022 – 2025 | 330 of 471 | 0 of 291 |
+| **Both** | **339 of 481 (70.5 %)** | **3 of 402 (0.7 %)** |
+
+By the rule above the filter is adopted. It is a narrow pass: three pairs fewer and it would have failed, and almost all test pairs come from one area. In the
+development areas the same limit rejects only 639 of 1,344 artificial pairs (48 %), and at Piz Scerscen 4 of 341. So it does not work everywhere.
+
+This text also says that the filter is then built into the alerting pipeline and the Rasuwa replay repeated. **That has not been done.** On the same day the project
+stopped work on motion between image pairs, because it does not show slope failures in time. The monitoring does not use the filter, and the two false alerts of July 2026 remain in the replay. If
+it is ever built in, the replay has to be repeated and reported, whatever it shows.

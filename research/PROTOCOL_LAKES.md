@@ -1,6 +1,6 @@
 # Protocol 4: new lakes behind blocked rivers, seen by radar
 
-Written on 31 December 2026, before the detector (`himsat/detect/new_lakes.py`) was run on any real image.
+Written on 31 December 2026, before the detector (now `research/new_lakes.py`) was run on any real image.
 
 ## Why
 
@@ -89,3 +89,24 @@ What we already know, and what follows from it:
 
 Differences between this text and the code, left as they were: the reach above the lake runs from 300 m to 1.3 km, and is not compared for lakes longer than
 5 km; "70 % of the lake" means 70 % of its testable cells; the test period of Lhende contains the images of 4 to 25 August 2026, which we had seen.
+
+## Result (31 December 2026, correct scale): failed
+
+`results/new_lakes_rule.json`, "registered" and "overlaps_at_the_limit".
+
+| | As registered | Overlaps resolved at the limit | Needed |
+|---|---|---|---|
+| Limit from the quiet years of the choice | 5.0 dB | 5.5 dB | – |
+| Reports in other quiet years, per 1,000 km² and year | 1.36 (7 reports) | 0.97 (5 reports) | at most 2 |
+| Known lakes found | **2 of 10** | **1 of 10** | at least 5 |
+
+Mataian was reported 25.4 days after the river was blocked and Blatten, only in the first column, after 6.7 days. Images of the first days existed in both cases.
+**The detector stays out of the monitoring.** HimSat still cannot report a new lake by radar.
+
+Why, looked at only after the first verdict and only on the lower Rasuwa lake (design data, 3.9 dB): to the eye the lake is clear on 28 August. The dark area measures 0.11 km² and
+is 719 m long, close to the 0.11 km² and 770 m in public reports. In the elevation model, however, the same pixels lie between 2,864 and 3,089 m. No lake surface does that,
+so image and terrain do not fit together. The range error of this archive (finding 15 in the log) is about 90 m on this orbit, which is wide compared with
+the valley floor. This is a likely cause, not a tested one.
+
+What a next attempt would need: images placed correctly on the terrain (geocoded from ESA's own products), and **new** known lakes for its test,
+because these ten have now been seen.

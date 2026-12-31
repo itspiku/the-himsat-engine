@@ -1,9 +1,13 @@
-"""New lakes behind blocked rivers (himsat.detect.new_lakes)."""
+"""New lakes behind blocked rivers (research/new_lakes.py: it failed its test and is not part of the monitoring)."""
+
+import sys
+from pathlib import Path
 
 import numpy as np
 import pytest
 
-from himsat.detect.new_lakes import drainage, find, possible_lakes, score
+sys.path.insert(0, str(Path(__file__).parent.parent / "research"))
+from new_lakes import drainage, find, possible_lakes, score  # noqa: E402
 
 RES = 30.0
 

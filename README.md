@@ -184,8 +184,8 @@ results, including the failed ideas: [docs/RESEARCH_LOG.md](docs/RESEARCH_LOG.md
   step (`HIMSAT_INSAR_ENABLED`, free NASA Earthdata login). That step is implemented and unit-tested,
   but it hasn't been run against live HyP3 jobs in this repository because it needs credentials.
 * **New lakes behind a blocked river are found in clear optical images only.** After 26 August 2026 two barrier lakes stood in the
-  upper Lhende Khola, and HimSat reported neither. A radar detector for new lakes is being tested
-  ([protocol 4](research/PROTOCOL_LAKES.md)) and is not in use.
+  upper Lhende Khola, and HimSat reported neither. A radar detector for new lakes failed its test (2 of 10 known lakes,
+  [protocol 4](research/PROTOCOL_LAKES.md)) and is not in use.
 * Optical evidence (cracks, turbidity, lake outlines) is unavailable under monsoon cloud. Radar
   carries the monitoring then.
 * Arrival times assume a constant flood-front speed per hazard type, so they are indicative only.

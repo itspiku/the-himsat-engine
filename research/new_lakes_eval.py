@@ -16,9 +16,9 @@ from pathlib import Path
 
 import common as C
 import numpy as np
+from new_lakes import NewLake, pick, possible_lakes, score
 from slip_sums import cached_db
 
-from himsat.detect.new_lakes import NewLake, pick, possible_lakes, score
 from himsat.geo.geometry import rasterize
 from himsat.geo.grid import Grid, to_lonlat
 from himsat.ingest.dem import load_dem

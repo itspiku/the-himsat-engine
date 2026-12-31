@@ -9,7 +9,7 @@ raw results are in [research/](../research/), the history in the [research log](
 |---|---|---|---|---|
 | Slow motion before a slope failure (radar) | Rasuwa 2026, Chamoli 2021, Blatten 2025, Piz Scerscen 2024, Brienz 2023 | **0 of 5** | – | Rasuwa and Blatten only in a secondary analysis |
 | Surface change before a failure (radar) | the same | **0 of 3**, plus Blatten | 7 days before Blatten | Blatten suggested the idea, so it is no proof; the village was already empty |
-| New lake behind a blocked river (radar) | ten lakes at eight places, 2016 – 2025 | being repeated | – | the first result was withdrawn because of a scale error; detector not in use |
+| New lake behind a blocked river (radar) | ten lakes at eight places, 2016 – 2025 | **2 of 10** | 6.7 and 25.4 days | at least 5 were needed: failed, detector not in use |
 | Two barrier lakes in the upper Lhende Khola, 28 August 2026 | 2 | **0 of 2** | – | in the published replay; the lower one can be seen by eye in the radar image of 28 August |
 | Any change near the source after the event | Rasuwa 2026 | 1 of 1 | optical 26 h, radar 58 h after it | not a fixed test; similar patches are common in the monsoon |
 
@@ -20,7 +20,7 @@ raw results are in [research/](../research/), the history in the [research log](
 | Alerts in the replay, 1 March – 26 August 2026 | Rasuwa area, 1,400 km² | 2 in six months |
 | Slope layer, motion, with 5 alarm passes a year allowed | Lhende / Khumbu, 2024 – 2025 | 6.0 / 9.5 alarm passes a year |
 | Slope layer, surface change, same budget | Lhende / Khumbu, 2024 – 2025 | 5.5 / 6.5 a year |
-| New lakes | six areas, quiet years | being repeated |
+| New lakes by radar (not in use) | six areas, quiet years | 1.36 per 1,000 km² and year |
 
 ## What motion would have been visible
 
