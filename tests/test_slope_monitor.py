@@ -1,5 +1,6 @@
 """The live slope stage on a synthetic mountain: one slope accelerates, the rest stay put."""
 
+import json
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
@@ -98,6 +99,11 @@ def test_a_buried_slope_is_reported_as_change_not_as_motion(monkeymodule, tmp_pa
     assert not [u for u in res.alarms if u.row >= 7 or u.col >= 7]
     p = next(f["properties"] for f in m.geojson(res)["features"] if f["properties"]["change_alarm"])
     assert p["alarm"] and p["change_score"] > 0
+    m.save(res)
+    m.save(res)  # the same alarm is logged once
+    lines = [json.loads(x) for x in (m.root / "alarms.jsonl").read_text().splitlines()]
+    assert len(lines) == len({(a["row"], a["col"], a["measure"]) for a in lines}) >= 1
+    assert (3, 3, "change") in {(a["row"], a["col"], a["measure"]) for a in lines}
 
 
 def test_quiet_slopes_do_not_alarm(monkeymodule, tmp_path_factory):

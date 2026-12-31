@@ -139,6 +139,8 @@ monitor the AOIs that matter most.
 hours. The layer never sends alerts. Treat a marked slope as a reason to look at other data, and never treat an
 unmarked slope as safe ([tests](MODEL_CARD.md#experimental-slope-layer)). When the archive changes, for example
 with a new satellite, the command lists the dates it levelled.
+Every alarm is appended with its date to `products/<aoi>/slopes/alarms.jsonl`. Keep this file: it is the record for judging
+the layer later.
 
 ## 9. Known limitations
 

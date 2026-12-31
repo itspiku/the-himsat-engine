@@ -403,10 +403,28 @@ class SlopeMonitor:
                                "units": len(res.units), "archive_changes": res.version_changes,
                                "false_alarms_per_year": self.cfg.false_alarms_per_year}}
 
+    def _log_alarms(self, res: SlopeResult) -> None:
+        """Append every new alarm with the time it was raised. Lines are never changed afterwards, so the frozen
+        rules can be scored later against what really happened (research/PROTOCOL.md, prospective test)."""
+        path = self.root / "alarms.jsonl"
+        old = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()] if path.exists() else []
+        now = datetime.now(UTC)
+        known = {(a["row"], a["col"], a["measure"]) for a in old if now - datetime.fromisoformat(a["raised"]) < timedelta(days=60)}
+        new = [{"raised": now.isoformat(timespec="seconds"), "measure": m, "row": u.row, "col": u.col, "lon": round(u.lon, 5),
+                "lat": round(u.lat, 5), "score": round(s, 2), "threshold": round(t, 2) if np.isfinite(t) else None,
+                "last_look": u.last_look.isoformat(), "allowed_per_year": self.cfg.false_alarms_per_year}
+               for u in res.alarms for m, on, s, t in (("motion", u.alarm, u.score, u.threshold),
+                                                       ("change", u.change_alarm, u.change_score, u.change_threshold))
+               if on and (u.row, u.col, m) not in known]
+        if new:
+            with path.open("a", encoding="utf-8", newline="\n") as f:
+                f.writelines(json.dumps(a) + "\n" for a in new)
+
     def save(self, res: SlopeResult) -> Path:
         path = self.root / "latest.geojson"
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(".tmp")
         tmp.write_text(json.dumps(self.geojson(res)), encoding="utf-8")
         tmp.replace(path)
+        self._log_alarms(res)
         return path
