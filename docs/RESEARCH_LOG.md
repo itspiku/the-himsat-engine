@@ -414,6 +414,10 @@ The old rule was quiet by luck. Its mixed pairs added false uphill motion, which
 rest. The comparison was stopped at that point: it also was not a fair one, because the 2025 season was loaded after 2026, and
 sites that only become significant with that baseline are not created afterwards. The final replay loads 2025 first.
 
+**Final replay** (31 December 2026, risk model `2026.12-9`, 2025 radar season first, then 1 March to 10 September 2026 with both sensors): the same two
+false alarms on 14 July 2026, no warning near the source, and one MEDIUM landslide alert 5.1 days after the event. Nothing was lost (45 radar and 71 optical
+images). It ran on two computers, one with slightly older code, and both gave the same alerts. As decided, the filter for position changes was not applied.
+
 *Two corrections to the entries above, found by the statistics review: held-out test 1 (Rasuwa) rests on two tracks and 10 scored passes, not on
 three tracks and 24 passes, because all eight passes of track 85 after 5 May 2026 were dropped for bad match. At Blatten only track 88
 used its first three Sentinel-1C images for levelling; on the other tracks every 1C image was dropped.*

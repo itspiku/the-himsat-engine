@@ -129,16 +129,17 @@ check can catch, so **Nepali text comes from fixed templates by default** (not y
 
 ### Hindcast of the 26 August 2026 Lhende Khola event
 
-The unchanged live pipeline was replayed over 1 Mar – 10 Sep 2026: 44 Sentinel-1 and 72 Sentinel-2
+The unchanged live pipeline was replayed over 1 Mar – 10 Sep 2026: 45 Sentinel-1 and 71 Sentinel-2
 acquisitions, plus 38 Sentinel-1 acquisitions from May–Oct 2025 for the same-season baseline. Full
 report: [data/hindcasts/rasuwa-2026/report.md](data/hindcasts/rasuwa-2026/report.md). The map's
 **Hindcast** tab replays it.
 
-| Question | Result (risk model `2026.10-7`) |
+| Question | Result (risk model `2026.12-9`, replayed on 31 December 2026) |
 |---|---|
 | Warning before the event? | **No.** No MEDIUM/HIGH alert within 2 km of the source in the 30 days before. The highest pre-event status there was LOW. |
-| False alarms | **2** pre-event alerts elsewhere in six months (1 HIGH, 1 MEDIUM, both on Lirung Glacier in the Langtang valley, a different catchment, unverified). Over the quiet 2025 season (May–Oct), 2 MEDIUM alerts. |
-| Detection after the event | First confident change within 5 km of the source: optical image taken **26 h** after the event (one small patch, 0.08 km²), radar image taken **58 h** after it (9 patches, 2.8 km²). Such patches are common in the monsoon: 14 of the 40 earlier radar passes had at least one, up to 1.4 km² in a pass, so one patch alone proves little. The first alerts (MEDIUM, for a lake and a landslide about 5 km away) came **5.1 days** after the event and would have waited for an officer. |
+| False alarms | **2** pre-event alerts elsewhere in six months (1 HIGH near Lirung Glacier, 1 MEDIUM on glacier LHD-G0044, both from the image of 14 July). Both come from images that the radar archive draws a few metres out of place ([finding 15](docs/RESEARCH_LOG.md)). None in the quiet 2025 season (May–Oct). |
+| Detection after the event | First confident change within 5 km of the source: optical image taken **26 h** after the event (one small patch, 0.08 km²), radar image taken **58 h** after it (9 patches, 2.8 km²). Such patches are common in the monsoon: 14 of the 41 earlier radar passes had at least one, up to 1.4 km² in a pass, so one patch alone proves little. The first alert (MEDIUM, a landslide 1 km from the lower of two new barrier lakes) came **5.1 days** after the event. HimSat did not see the lakes themselves. |
+| Who would have been told? | Nobody without an officer: by default every alert waits for review. |
 
 What the replay taught us. Each row is a model version that we built, measured and revised:
 
@@ -146,7 +147,8 @@ What the replay taught us. Each row is a model version that we built, measured a
 |---|---|---|
 | Spring (30–150 days earlier) | MEDIUM, 44.6 h ahead (G0049) | 16 (4 HIGH) |
 | Same season 2025 | none | 15 (4 HIGH) |
-| Same season 2025 + measured noise floor (current) | none | 2 (1 HIGH) |
+| Same season 2025 + measured noise floor | none | 2 (1 HIGH) |
+| The same, speed only between images of one satellite and slice, one image counts once (current) | none | 2 (1 HIGH), other places |
 
 The apparent 44.6-hour warning was **not a precursor**. G0049 moved at ≈ 0.05 m/day in
 August 2026, the same as in August 2025. Against a spring baseline, that ordinary summer speed-up

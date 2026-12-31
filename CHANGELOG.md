@@ -21,7 +21,8 @@ that produced them.
 - Same-season velocity baselines. Glacier and slope speeds are compared with the same ±30 days one
   year earlier, so normal summer speed-ups are not flagged as acceleration.
 - `scripts/extend_hindcast_baseline.py`, which adds an earlier radar season to an existing hindcast.
-- Final Rasuwa hindcast with a 2025 baseline season: no precursor was detectable by offset tracking.
+- Final Rasuwa hindcast (risk model `2026.12-9`, 31 December 2026) with a 2025 baseline season: no precursor was detectable by offset tracking, 2
+  false alarms in six months, first alert 5.1 days after the event. Two computers gave the same alerts.
   The earlier apparent warning was a normal summer speed-up. The first optical image with a change near the
   source was taken 26 h after the event, the first radar image 58 h after it. See the README.
 - An evaluation summary in hindcast reports and in the replay view: whether there was a warning near
