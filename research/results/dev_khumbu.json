@@ -1,0 +1,1298 @@
+{
+ "base": {
+  "false_alarms": [
+   {
+    "rule": "network maximum",
+    "budget": 2,
+    "alarm_passes": 2,
+    "episodes": 2,
+    "passes_per_year": 2.66,
+    "ci": [
+     0.32,
+     9.6
+    ],
+    "episodes_per_year": 2.66
+   },
+   {
+    "rule": "own-history SR",
+    "budget": 2,
+    "alarm_passes": 0,
+    "episodes": 0,
+    "passes_per_year": 0.0,
+    "ci": [
+     0.0,
+     4.9
+    ],
+    "episodes_per_year": 0.0
+   },
+   {
+    "rule": "network maximum",
+    "budget": 5,
+    "alarm_passes": 4,
+    "episodes": 4,
+    "passes_per_year": 5.31,
+    "ci": [
+     1.45,
+     13.6
+    ],
+    "episodes_per_year": 5.31
+   },
+   {
+    "rule": "own-history SR",
+    "budget": 5,
+    "alarm_passes": 0,
+    "episodes": 0,
+    "passes_per_year": 0.0,
+    "ci": [
+     0.0,
+     4.9
+    ],
+    "episodes_per_year": 0.0
+   },
+   {
+    "rule": "network maximum",
+    "budget": 10,
+    "alarm_passes": 8,
+    "episodes": 7,
+    "passes_per_year": 10.63,
+    "ci": [
+     4.59,
+     20.94
+    ],
+    "episodes_per_year": 9.3
+   },
+   {
+    "rule": "own-history SR",
+    "budget": 10,
+    "alarm_passes": 1,
+    "episodes": 1,
+    "passes_per_year": 1.33,
+    "ci": [
+     0.03,
+     7.4
+    ],
+    "episodes_per_year": 1.33
+   },
+   {
+    "rule": "network maximum",
+    "budget": 20,
+    "alarm_passes": 17,
+    "episodes": 20,
+    "passes_per_year": 22.58,
+    "ci": [
+     13.15,
+     36.15
+    ],
+    "episodes_per_year": 26.56
+   },
+   {
+    "rule": "own-history SR",
+    "budget": 20,
+    "alarm_passes": 2,
+    "episodes": 2,
+    "passes_per_year": 2.66,
+    "ci": [
+     0.32,
+     9.6
+    ],
+    "episodes_per_year": 2.66
+   },
+   {
+    "rule": "z >= 3",
+    "budget": null,
+    "slope_passes_per_year": 1906,
+    "share_of_passes": 1.0
+   }
+  ],
+  "detection": [
+   {
+    "rule": "network",
+    "budget": 5,
+    "slip_m": 0.0,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 216,
+    "found": 0.0,
+    "found_7d": 0.0,
+    "found_14d": 0.0,
+    "median_lead_d": null
+   },
+   {
+    "rule": "slow",
+    "budget": 5,
+    "slip_m": 0.0,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 216,
+    "found": 0.0,
+    "found_7d": 0.0,
+    "found_14d": 0.0,
+    "median_lead_d": null
+   },
+   {
+    "rule": "network",
+    "budget": 5,
+    "slip_m": 1.0,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 216,
+    "found": 0.0,
+    "found_7d": 0.0,
+    "found_14d": 0.0,
+    "median_lead_d": null
+   },
+   {
+    "rule": "slow",
+    "budget": 5,
+    "slip_m": 1.0,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 216,
+    "found": 0.0,
+    "found_7d": 0.0,
+    "found_14d": 0.0,
+    "median_lead_d": null
+   },
+   {
+    "rule": "network",
+    "budget": 5,
+    "slip_m": 2.0,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 216,
+    "found": 0.088,
+    "found_7d": 0.005,
+    "found_14d": 0.0,
+    "median_lead_d": 1.5
+   },
+   {
+    "rule": "slow",
+    "budget": 5,
+    "slip_m": 2.0,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 216,
+    "found": 0.0,
+    "found_7d": 0.0,
+    "found_14d": 0.0,
+    "median_lead_d": null
+   },
+   {
+    "rule": "network",
+    "budget": 5,
+    "slip_m": 4.0,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 216,
+    "found": 0.384,
+    "found_7d": 0.167,
+    "found_14d": 0.051,
+    "median_lead_d": 6.0
+   },
+   {
+    "rule": "slow",
+    "budget": 5,
+    "slip_m": 4.0,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 216,
+    "found": 0.005,
+    "found_7d": 0.0,
+    "found_14d": 0.0,
+    "median_lead_d": 1.5
+   }
+  ]
+ },
+ "2 patterns": {
+  "false_alarms": [
+   {
+    "rule": "network maximum",
+    "budget": 2,
+    "alarm_passes": 1,
+    "episodes": 1,
+    "passes_per_year": 1.33,
+    "ci": [
+     0.03,
+     7.4
+    ],
+    "episodes_per_year": 1.33
+   },
+   {
+    "rule": "own-history SR",
+    "budget": 2,
+    "alarm_passes": 0,
+    "episodes": 0,
+    "passes_per_year": 0.0,
+    "ci": [
+     0.0,
+     4.9
+    ],
+    "episodes_per_year": 0.0
+   },
+   {
+    "rule": "network maximum",
+    "budget": 5,
+    "alarm_passes": 2,
+    "episodes": 2,
+    "passes_per_year": 2.66,
+    "ci": [
+     0.32,
+     9.6
+    ],
+    "episodes_per_year": 2.66
+   },
+   {
+    "rule": "own-history SR",
+    "budget": 5,
+    "alarm_passes": 1,
+    "episodes": 1,
+    "passes_per_year": 1.33,
+    "ci": [
+     0.03,
+     7.4
+    ],
+    "episodes_per_year": 1.33
+   },
+   {
+    "rule": "network maximum",
+    "budget": 10,
+    "alarm_passes": 7,
+    "episodes": 7,
+    "passes_per_year": 9.3,
+    "ci": [
+     3.74,
+     19.16
+    ],
+    "episodes_per_year": 9.3
+   },
+   {
+    "rule": "own-history SR",
+    "budget": 10,
+    "alarm_passes": 1,
+    "episodes": 1,
+    "passes_per_year": 1.33,
+    "ci": [
+     0.03,
+     7.4
+    ],
+    "episodes_per_year": 1.33
+   },
+   {
+    "rule": "network maximum",
+    "budget": 20,
+    "alarm_passes": 15,
+    "episodes": 14,
+    "passes_per_year": 19.92,
+    "ci": [
+     11.15,
+     32.86
+    ],
+    "episodes_per_year": 18.59
+   },
+   {
+    "rule": "own-history SR",
+    "budget": 20,
+    "alarm_passes": 3,
+    "episodes": 2,
+    "passes_per_year": 3.98,
+    "ci": [
+     0.82,
+     11.64
+    ],
+    "episodes_per_year": 2.66
+   },
+   {
+    "rule": "z >= 3",
+    "budget": null,
+    "slope_passes_per_year": 2452,
+    "share_of_passes": 1.0
+   }
+  ],
+  "detection": [
+   {
+    "rule": "network",
+    "budget": 5,
+    "slip_m": 0.0,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 216,
+    "found": 0.0,
+    "found_7d": 0.0,
+    "found_14d": 0.0,
+    "median_lead_d": null
+   },
+   {
+    "rule": "network",
+    "budget": 5,
+    "slip_m": 1.0,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 216,
+    "found": 0.0,
+    "found_7d": 0.0,
+    "found_14d": 0.0,
+    "median_lead_d": null
+   },
+   {
+    "rule": "network",
+    "budget": 5,
+    "slip_m": 2.0,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 216,
+    "found": 0.06,
+    "found_7d": 0.0,
+    "found_14d": 0.0,
+    "median_lead_d": 1.5
+   },
+   {
+    "rule": "network",
+    "budget": 5,
+    "slip_m": 4.0,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 216,
+    "found": 0.315,
+    "found_7d": 0.12,
+    "found_14d": 0.023,
+    "median_lead_d": 6.0
+   }
+  ]
+ },
+ "5 patterns": {
+  "false_alarms": [
+   {
+    "rule": "network maximum",
+    "budget": 2,
+    "alarm_passes": 1,
+    "episodes": 1,
+    "passes_per_year": 1.33,
+    "ci": [
+     0.03,
+     7.4
+    ],
+    "episodes_per_year": 1.33
+   },
+   {
+    "rule": "own-history SR",
+    "budget": 2,
+    "alarm_passes": 0,
+    "episodes": 0,
+    "passes_per_year": 0.0,
+    "ci": [
+     0.0,
+     4.9
+    ],
+    "episodes_per_year": 0.0
+   },
+   {
+    "rule": "network maximum",
+    "budget": 5,
+    "alarm_passes": 3,
+    "episodes": 3,
+    "passes_per_year": 3.98,
+    "ci": [
+     0.82,
+     11.64
+    ],
+    "episodes_per_year": 3.98
+   },
+   {
+    "rule": "own-history SR",
+    "budget": 5,
+    "alarm_passes": 0,
+    "episodes": 0,
+    "passes_per_year": 0.0,
+    "ci": [
+     0.0,
+     4.9
+    ],
+    "episodes_per_year": 0.0
+   },
+   {
+    "rule": "network maximum",
+    "budget": 10,
+    "alarm_passes": 9,
+    "episodes": 7,
+    "passes_per_year": 11.95,
+    "ci": [
+     5.47,
+     22.69
+    ],
+    "episodes_per_year": 9.3
+   },
+   {
+    "rule": "own-history SR",
+    "budget": 10,
+    "alarm_passes": 0,
+    "episodes": 0,
+    "passes_per_year": 0.0,
+    "ci": [
+     0.0,
+     4.9
+    ],
+    "episodes_per_year": 0.0
+   },
+   {
+    "rule": "network maximum",
+    "budget": 20,
+    "alarm_passes": 15,
+    "episodes": 14,
+    "passes_per_year": 19.92,
+    "ci": [
+     11.15,
+     32.86
+    ],
+    "episodes_per_year": 18.59
+   },
+   {
+    "rule": "own-history SR",
+    "budget": 20,
+    "alarm_passes": 0,
+    "episodes": 0,
+    "passes_per_year": 0.0,
+    "ci": [
+     0.0,
+     4.9
+    ],
+    "episodes_per_year": 0.0
+   },
+   {
+    "rule": "z >= 3",
+    "budget": null,
+    "slope_passes_per_year": 1218,
+    "share_of_passes": 1.0
+   }
+  ],
+  "detection": [
+   {
+    "rule": "network",
+    "budget": 5,
+    "slip_m": 0.0,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 216,
+    "found": 0.0,
+    "found_7d": 0.0,
+    "found_14d": 0.0,
+    "median_lead_d": null
+   },
+   {
+    "rule": "network",
+    "budget": 5,
+    "slip_m": 1.0,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 216,
+    "found": 0.0,
+    "found_7d": 0.0,
+    "found_14d": 0.0,
+    "median_lead_d": null
+   },
+   {
+    "rule": "network",
+    "budget": 5,
+    "slip_m": 2.0,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 216,
+    "found": 0.111,
+    "found_7d": 0.009,
+    "found_14d": 0.0,
+    "median_lead_d": 1.5
+   },
+   {
+    "rule": "network",
+    "budget": 5,
+    "slip_m": 4.0,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 216,
+    "found": 0.38,
+    "found_7d": 0.153,
+    "found_14d": 0.042,
+    "median_lead_d": 6.0
+   }
+  ]
+ },
+ "2 passes": {
+  "false_alarms": [
+   {
+    "rule": "network maximum",
+    "budget": 2,
+    "alarm_passes": 0,
+    "episodes": 0,
+    "passes_per_year": 0.0,
+    "ci": [
+     0.0,
+     4.9
+    ],
+    "episodes_per_year": 0.0
+   },
+   {
+    "rule": "own-history SR",
+    "budget": 2,
+    "alarm_passes": 0,
+    "episodes": 0,
+    "passes_per_year": 0.0,
+    "ci": [
+     0.0,
+     4.9
+    ],
+    "episodes_per_year": 0.0
+   },
+   {
+    "rule": "network maximum",
+    "budget": 5,
+    "alarm_passes": 1,
+    "episodes": 3,
+    "passes_per_year": 1.33,
+    "ci": [
+     0.03,
+     7.4
+    ],
+    "episodes_per_year": 3.98
+   },
+   {
+    "rule": "own-history SR",
+    "budget": 5,
+    "alarm_passes": 0,
+    "episodes": 0,
+    "passes_per_year": 0.0,
+    "ci": [
+     0.0,
+     4.9
+    ],
+    "episodes_per_year": 0.0
+   },
+   {
+    "rule": "network maximum",
+    "budget": 10,
+    "alarm_passes": 8,
+    "episodes": 10,
+    "passes_per_year": 10.63,
+    "ci": [
+     4.59,
+     20.94
+    ],
+    "episodes_per_year": 13.28
+   },
+   {
+    "rule": "own-history SR",
+    "budget": 10,
+    "alarm_passes": 1,
+    "episodes": 1,
+    "passes_per_year": 1.33,
+    "ci": [
+     0.03,
+     7.4
+    ],
+    "episodes_per_year": 1.33
+   },
+   {
+    "rule": "network maximum",
+    "budget": 20,
+    "alarm_passes": 13,
+    "episodes": 19,
+    "passes_per_year": 17.27,
+    "ci": [
+     9.19,
+     29.53
+    ],
+    "episodes_per_year": 25.24
+   },
+   {
+    "rule": "own-history SR",
+    "budget": 20,
+    "alarm_passes": 2,
+    "episodes": 2,
+    "passes_per_year": 2.66,
+    "ci": [
+     0.32,
+     9.6
+    ],
+    "episodes_per_year": 2.66
+   },
+   {
+    "rule": "z >= 3",
+    "budget": null,
+    "slope_passes_per_year": 1906,
+    "share_of_passes": 1.0
+   }
+  ],
+  "detection": [
+   {
+    "rule": "network",
+    "budget": 5,
+    "slip_m": 0.0,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 216,
+    "found": 0.0,
+    "found_7d": 0.0,
+    "found_14d": 0.0,
+    "median_lead_d": null
+   },
+   {
+    "rule": "network",
+    "budget": 5,
+    "slip_m": 1.0,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 216,
+    "found": 0.0,
+    "found_7d": 0.0,
+    "found_14d": 0.0,
+    "median_lead_d": null
+   },
+   {
+    "rule": "network",
+    "budget": 5,
+    "slip_m": 2.0,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 216,
+    "found": 0.093,
+    "found_7d": 0.005,
+    "found_14d": 0.0,
+    "median_lead_d": 1.5
+   },
+   {
+    "rule": "network",
+    "budget": 5,
+    "slip_m": 4.0,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 216,
+    "found": 0.394,
+    "found_7d": 0.162,
+    "found_14d": 0.032,
+    "median_lead_d": 6.0
+   }
+  ]
+ },
+ "4 passes": {
+  "false_alarms": [
+   {
+    "rule": "network maximum",
+    "budget": 2,
+    "alarm_passes": 1,
+    "episodes": 1,
+    "passes_per_year": 1.33,
+    "ci": [
+     0.03,
+     7.4
+    ],
+    "episodes_per_year": 1.33
+   },
+   {
+    "rule": "own-history SR",
+    "budget": 2,
+    "alarm_passes": 0,
+    "episodes": 0,
+    "passes_per_year": 0.0,
+    "ci": [
+     0.0,
+     4.9
+    ],
+    "episodes_per_year": 0.0
+   },
+   {
+    "rule": "network maximum",
+    "budget": 5,
+    "alarm_passes": 5,
+    "episodes": 3,
+    "passes_per_year": 6.64,
+    "ci": [
+     2.16,
+     15.5
+    ],
+    "episodes_per_year": 3.98
+   },
+   {
+    "rule": "own-history SR",
+    "budget": 5,
+    "alarm_passes": 0,
+    "episodes": 0,
+    "passes_per_year": 0.0,
+    "ci": [
+     0.0,
+     4.9
+    ],
+    "episodes_per_year": 0.0
+   },
+   {
+    "rule": "network maximum",
+    "budget": 10,
+    "alarm_passes": 9,
+    "episodes": 6,
+    "passes_per_year": 11.95,
+    "ci": [
+     5.47,
+     22.69
+    ],
+    "episodes_per_year": 7.97
+   },
+   {
+    "rule": "own-history SR",
+    "budget": 10,
+    "alarm_passes": 1,
+    "episodes": 1,
+    "passes_per_year": 1.33,
+    "ci": [
+     0.03,
+     7.4
+    ],
+    "episodes_per_year": 1.33
+   },
+   {
+    "rule": "network maximum",
+    "budget": 20,
+    "alarm_passes": 18,
+    "episodes": 19,
+    "passes_per_year": 23.91,
+    "ci": [
+     14.17,
+     37.78
+    ],
+    "episodes_per_year": 25.24
+   },
+   {
+    "rule": "own-history SR",
+    "budget": 20,
+    "alarm_passes": 2,
+    "episodes": 2,
+    "passes_per_year": 2.66,
+    "ci": [
+     0.32,
+     9.6
+    ],
+    "episodes_per_year": 2.66
+   },
+   {
+    "rule": "z >= 3",
+    "budget": null,
+    "slope_passes_per_year": 1906,
+    "share_of_passes": 1.0
+   }
+  ],
+  "detection": [
+   {
+    "rule": "network",
+    "budget": 5,
+    "slip_m": 0.0,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 216,
+    "found": 0.0,
+    "found_7d": 0.0,
+    "found_14d": 0.0,
+    "median_lead_d": null
+   },
+   {
+    "rule": "network",
+    "budget": 5,
+    "slip_m": 1.0,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 216,
+    "found": 0.0,
+    "found_7d": 0.0,
+    "found_14d": 0.0,
+    "median_lead_d": null
+   },
+   {
+    "rule": "network",
+    "budget": 5,
+    "slip_m": 2.0,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 216,
+    "found": 0.046,
+    "found_7d": 0.0,
+    "found_14d": 0.0,
+    "median_lead_d": 1.5
+   },
+   {
+    "rule": "network",
+    "budget": 5,
+    "slip_m": 4.0,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 216,
+    "found": 0.366,
+    "found_7d": 0.12,
+    "found_14d": 0.037,
+    "median_lead_d": 6.0
+   }
+  ]
+ },
+ "600 m": {
+  "false_alarms": [
+   {
+    "rule": "network maximum",
+    "budget": 2,
+    "alarm_passes": 0,
+    "episodes": 0,
+    "passes_per_year": 0.0,
+    "ci": [
+     0.0,
+     4.9
+    ],
+    "episodes_per_year": 0.0
+   },
+   {
+    "rule": "own-history SR",
+    "budget": 2,
+    "alarm_passes": 1,
+    "episodes": 1,
+    "passes_per_year": 1.33,
+    "ci": [
+     0.03,
+     7.4
+    ],
+    "episodes_per_year": 1.33
+   },
+   {
+    "rule": "network maximum",
+    "budget": 5,
+    "alarm_passes": 2,
+    "episodes": 2,
+    "passes_per_year": 2.66,
+    "ci": [
+     0.32,
+     9.6
+    ],
+    "episodes_per_year": 2.66
+   },
+   {
+    "rule": "own-history SR",
+    "budget": 5,
+    "alarm_passes": 1,
+    "episodes": 1,
+    "passes_per_year": 1.33,
+    "ci": [
+     0.03,
+     7.4
+    ],
+    "episodes_per_year": 1.33
+   },
+   {
+    "rule": "network maximum",
+    "budget": 10,
+    "alarm_passes": 6,
+    "episodes": 7,
+    "passes_per_year": 7.97,
+    "ci": [
+     2.92,
+     17.35
+    ],
+    "episodes_per_year": 9.3
+   },
+   {
+    "rule": "own-history SR",
+    "budget": 10,
+    "alarm_passes": 1,
+    "episodes": 1,
+    "passes_per_year": 1.33,
+    "ci": [
+     0.03,
+     7.4
+    ],
+    "episodes_per_year": 1.33
+   },
+   {
+    "rule": "network maximum",
+    "budget": 20,
+    "alarm_passes": 14,
+    "episodes": 24,
+    "passes_per_year": 18.59,
+    "ci": [
+     10.17,
+     31.2
+    ],
+    "episodes_per_year": 31.88
+   },
+   {
+    "rule": "own-history SR",
+    "budget": 20,
+    "alarm_passes": 1,
+    "episodes": 1,
+    "passes_per_year": 1.33,
+    "ci": [
+     0.03,
+     7.4
+    ],
+    "episodes_per_year": 1.33
+   },
+   {
+    "rule": "z >= 3",
+    "budget": null,
+    "slope_passes_per_year": 1939,
+    "share_of_passes": 1.0
+   }
+  ],
+  "detection": [
+   {
+    "rule": "network",
+    "budget": 5,
+    "slip_m": 0.0,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 237,
+    "found": 0.0,
+    "found_7d": 0.0,
+    "found_14d": 0.0,
+    "median_lead_d": null
+   },
+   {
+    "rule": "network",
+    "budget": 5,
+    "slip_m": 1.0,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 237,
+    "found": 0.0,
+    "found_7d": 0.0,
+    "found_14d": 0.0,
+    "median_lead_d": null
+   },
+   {
+    "rule": "network",
+    "budget": 5,
+    "slip_m": 2.0,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 237,
+    "found": 0.046,
+    "found_7d": 0.004,
+    "found_14d": 0.0,
+    "median_lead_d": 1.5
+   },
+   {
+    "rule": "network",
+    "budget": 5,
+    "slip_m": 4.0,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 237,
+    "found": 0.278,
+    "found_7d": 0.093,
+    "found_14d": 0.004,
+    "median_lead_d": 6.0
+   }
+  ]
+ },
+ "1500 m": {
+  "false_alarms": [
+   {
+    "rule": "network maximum",
+    "budget": 2,
+    "alarm_passes": 2,
+    "episodes": 2,
+    "passes_per_year": 2.66,
+    "ci": [
+     0.32,
+     9.6
+    ],
+    "episodes_per_year": 2.66
+   },
+   {
+    "rule": "own-history SR",
+    "budget": 2,
+    "alarm_passes": 0,
+    "episodes": 0,
+    "passes_per_year": 0.0,
+    "ci": [
+     0.0,
+     4.9
+    ],
+    "episodes_per_year": 0.0
+   },
+   {
+    "rule": "network maximum",
+    "budget": 5,
+    "alarm_passes": 3,
+    "episodes": 2,
+    "passes_per_year": 3.98,
+    "ci": [
+     0.82,
+     11.64
+    ],
+    "episodes_per_year": 2.66
+   },
+   {
+    "rule": "own-history SR",
+    "budget": 5,
+    "alarm_passes": 0,
+    "episodes": 0,
+    "passes_per_year": 0.0,
+    "ci": [
+     0.0,
+     4.9
+    ],
+    "episodes_per_year": 0.0
+   },
+   {
+    "rule": "network maximum",
+    "budget": 10,
+    "alarm_passes": 9,
+    "episodes": 10,
+    "passes_per_year": 11.95,
+    "ci": [
+     5.47,
+     22.69
+    ],
+    "episodes_per_year": 13.28
+   },
+   {
+    "rule": "own-history SR",
+    "budget": 10,
+    "alarm_passes": 0,
+    "episodes": 0,
+    "passes_per_year": 0.0,
+    "ci": [
+     0.0,
+     4.9
+    ],
+    "episodes_per_year": 0.0
+   },
+   {
+    "rule": "network maximum",
+    "budget": 20,
+    "alarm_passes": 19,
+    "episodes": 27,
+    "passes_per_year": 25.24,
+    "ci": [
+     15.19,
+     39.41
+    ],
+    "episodes_per_year": 35.86
+   },
+   {
+    "rule": "own-history SR",
+    "budget": 20,
+    "alarm_passes": 2,
+    "episodes": 1,
+    "passes_per_year": 2.66,
+    "ci": [
+     0.32,
+     9.6
+    ],
+    "episodes_per_year": 1.33
+   },
+   {
+    "rule": "z >= 3",
+    "budget": null,
+    "slope_passes_per_year": 1458,
+    "share_of_passes": 0.953
+   }
+  ],
+  "detection": [
+   {
+    "rule": "network",
+    "budget": 5,
+    "slip_m": 0.0,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 132,
+    "found": 0.0,
+    "found_7d": 0.0,
+    "found_14d": 0.0,
+    "median_lead_d": null
+   },
+   {
+    "rule": "network",
+    "budget": 5,
+    "slip_m": 1.0,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 132,
+    "found": 0.008,
+    "found_7d": 0.0,
+    "found_14d": 0.0,
+    "median_lead_d": 1.5
+   },
+   {
+    "rule": "network",
+    "budget": 5,
+    "slip_m": 2.0,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 132,
+    "found": 0.023,
+    "found_7d": 0.0,
+    "found_14d": 0.0,
+    "median_lead_d": 1.5
+   },
+   {
+    "rule": "network",
+    "budget": 5,
+    "slip_m": 4.0,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 132,
+    "found": 0.235,
+    "found_7d": 0.038,
+    "found_14d": 0.008,
+    "median_lead_d": 5.5
+   }
+  ]
+ },
+ "no spread": {
+  "false_alarms": [
+   {
+    "rule": "network maximum",
+    "budget": 2,
+    "alarm_passes": 2,
+    "episodes": 1,
+    "passes_per_year": 2.66,
+    "ci": [
+     0.32,
+     9.6
+    ],
+    "episodes_per_year": 1.33
+   },
+   {
+    "rule": "own-history SR",
+    "budget": 2,
+    "alarm_passes": 0,
+    "episodes": 0,
+    "passes_per_year": 0.0,
+    "ci": [
+     0.0,
+     4.9
+    ],
+    "episodes_per_year": 0.0
+   },
+   {
+    "rule": "network maximum",
+    "budget": 5,
+    "alarm_passes": 8,
+    "episodes": 7,
+    "passes_per_year": 10.63,
+    "ci": [
+     4.59,
+     20.94
+    ],
+    "episodes_per_year": 9.3
+   },
+   {
+    "rule": "own-history SR",
+    "budget": 5,
+    "alarm_passes": 0,
+    "episodes": 0,
+    "passes_per_year": 0.0,
+    "ci": [
+     0.0,
+     4.9
+    ],
+    "episodes_per_year": 0.0
+   },
+   {
+    "rule": "network maximum",
+    "budget": 10,
+    "alarm_passes": 10,
+    "episodes": 9,
+    "passes_per_year": 13.28,
+    "ci": [
+     6.37,
+     24.43
+    ],
+    "episodes_per_year": 11.95
+   },
+   {
+    "rule": "own-history SR",
+    "budget": 10,
+    "alarm_passes": 1,
+    "episodes": 1,
+    "passes_per_year": 1.33,
+    "ci": [
+     0.03,
+     7.4
+    ],
+    "episodes_per_year": 1.33
+   },
+   {
+    "rule": "network maximum",
+    "budget": 20,
+    "alarm_passes": 24,
+    "episodes": 20,
+    "passes_per_year": 31.88,
+    "ci": [
+     20.42,
+     47.43
+    ],
+    "episodes_per_year": 26.56
+   },
+   {
+    "rule": "own-history SR",
+    "budget": 20,
+    "alarm_passes": 2,
+    "episodes": 2,
+    "passes_per_year": 2.66,
+    "ci": [
+     0.32,
+     9.6
+    ],
+    "episodes_per_year": 2.66
+   },
+   {
+    "rule": "z >= 3",
+    "budget": null,
+    "slope_passes_per_year": 1906,
+    "share_of_passes": 1.0
+   }
+  ],
+  "detection": [
+   {
+    "rule": "network",
+    "budget": 5,
+    "slip_m": 0.0,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 216,
+    "found": 0.005,
+    "found_7d": 0.005,
+    "found_14d": 0.005,
+    "median_lead_d": 23.0
+   },
+   {
+    "rule": "network",
+    "budget": 5,
+    "slip_m": 1.0,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 216,
+    "found": 0.005,
+    "found_7d": 0.005,
+    "found_14d": 0.005,
+    "median_lead_d": 23.0
+   },
+   {
+    "rule": "network",
+    "budget": 5,
+    "slip_m": 2.0,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 216,
+    "found": 0.023,
+    "found_7d": 0.005,
+    "found_14d": 0.005,
+    "median_lead_d": 1.5
+   },
+   {
+    "rule": "network",
+    "budget": 5,
+    "slip_m": 4.0,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 216,
+    "found": 0.269,
+    "found_7d": 0.037,
+    "found_14d": 0.005,
+    "median_lead_d": 1.5
+   }
+  ]
+ }
+}
