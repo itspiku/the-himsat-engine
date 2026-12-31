@@ -91,8 +91,8 @@ the tests below ([log](RESEARCH_LOG.md)).
 
 | Test (false-alarm budget 5 passes a year for the whole area) | Motion | Surface change |
 |---|---|---|
-| Alarms a year, Khumbu 2024–2025 (95 % interval) | 5.0 (2.4–9.2) | 6.5 (3.5–11.1) |
-| Alarms a year, Lhende 2024–2025 | **10.0 (6.1–15.4): twice the budget** | 5.5 (2.7–9.8) |
+| Alarm passes a year, Lhende 2024–2025 (95 % interval) | 6.0 (3.1–10.5) | 5.5 (2.7–9.8) |
+| Alarm passes a year, Khumbu 2024–2025 | **9.5 (5.7–14.8): above the budget** | 6.5 (3.5–11.1) |
 | Rasuwa 2026 | missed | missed |
 | Chamoli 2021 | missed | missed |
 | Piz Scerscen 2024 | missed | missed |
@@ -102,7 +102,10 @@ the tests below ([log](RESEARCH_LOG.md)).
 Rasuwa and Blatten could not be tested for motion under the original rule, because the archive changed shortly before
 the failure. Their entries come from amendments that were written before the source was looked at.
 
-Simulated slip at Lhende in 2023: 4 m is found in 56 % of cases, 2 m in 21 %, 1 m in 1 %.
+Simulated slip in the last 24 days at the five sources: 2 m is found in 2 of 44 cases, 4 m in 17, 8 m in 37.
+
+These are the results after the correction of 31 December 2026 (wrong radar path,
+[finding 14](RESEARCH_LOG.md)). The first ones are in `research/results/before_geometry_fix/`.
 
 It has not passed a single clean test on a real event. That is why it is a map layer to look at, never an
 alert, and not part of the risk score. **A quiet slope is not a safe slope.**

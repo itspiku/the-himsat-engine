@@ -459,8 +459,33 @@ so it agreed with itself.
 
 **Every figure in metres of slip in findings 1 to 12 and in the first paper draft is therefore too optimistic, by up to a factor of
 two, and all scores have to be computed again.** That is listed as bug fix 2 in the [protocol](../research/PROTOCOL.md), written before the new results.
-Old results: `research/results/before_geometry_fix/`. Not affected: the alerting pipeline, the archive jumps (findings 2, 5, 9, 11, 13), which use
-ordinary offset tracking.
+Old results: `research/results/before_geometry_fix/`. Not affected: the alerting pipeline, and the archive jumps measured with
+ordinary offset tracking (findings 9, 11, 13).
+
+**Everything computed again, once.** No event changed its outcome. The limits got clearly worse, and the audit changed which area fails.
+
+| | wrong path | correct path |
+|---|---|---|
+| Motion, alarm passes a year at a budget of 5: Lhende / Khumbu | 10.0 / 5.0 | 6.0 / 9.5 |
+| Loss of match: Lhende / Khumbu | 5.5 / 6.5 | 5.5 / 6.5 |
+| Motion, events detected (budget 5; budget 20) | 0 of 5; 2 of 5 | 0 of 5; 0 of 5 |
+| Highest motion score near the source against the threshold: Rasuwa | 2.3 / 7.2 | 2.6 / 5.9 |
+| Chamoli | 2.5 / 7.4 | 2.9 / 6.3 |
+| Piz Scerscen | 4.6 / 5.4 | 3.9 / 5.6 |
+| Blatten | 5.0 / 5.6 | 2.9 / 5.4 |
+| Brienz | 3.1 / 4.8 | 2.8 / 4.7 |
+| Loss of match, Blatten (not a valid test) | alarm 7.3 days ahead | the same, further above the threshold |
+| Simulated slip in 24 days, four sources: 2 m found | 10 of 36 | 1 of 36 |
+| 4 m found | 27 of 36 | 14 of 36 |
+| 8 m found | 36 of 36 | 29 of 36 |
+| Share of true slip the estimator reports: 1 m / 4 m | 77 % / 92 % | 72 % / 77 % |
+
+Also new: the intervals of a bootstrap of 60-day blocks (alarms cluster in time) reach from 1 to 12 and from 4 to 15.5 alarm passes a year for motion, so two
+years of data cannot tell the budget from twice the budget. Loss of match at Rasuwa crossed the threshold on 13 and 18 April 2026, 134 and 129 days before
+the failure: outside the window of the protocol, as did 12 % of distant places in 2026.
+
+**What went wrong in the method of work:** the estimator was tested with images warped along the same wrong path. A test must not share a
+formula with what it tests. The new test solves terrain correction from range and flight position.
 
 ### What the review found missing in this log and in the first paper draft
 
