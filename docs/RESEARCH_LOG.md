@@ -565,10 +565,12 @@ formula with what it tests. The new test solves terrain correction from range an
 Direction since 31 December 2026: HimSat ranks sites and reports what changed after an event. It does not predict failures.
 No more tuning of the 24-day motion rule, no new alert channels, no automatic public alerts.
 
-1. **New lakes behind blocked rivers, by radar: failed.** Protocol 4 (branch `new-lakes`) found 0 of 10 known lakes, so the detector stays out of the
-   monitoring. A next attempt needs images placed correctly on the terrain (finding 15) and new known lakes for its test.
-2. **The filter for position changes (protocol 3)** is judged once by its own rule. The result is recorded; the replay is not repeated for it.
-3. **Benchmark:** known events flagged, days of delay, false reports per area and year (`docs/BENCHMARK.md`, branch `new-lakes`).
+1. **New lakes behind blocked rivers, by radar: failed.** [Protocol 4](../research/PROTOCOL_LAKES.md) found 2 of 10 known lakes, so the detector stays out of the
+   monitoring. A first verdict, 0 of 10, was withdrawn: a script read the quiet years at the wrong scale (found by an independent review). A next attempt needs
+   images placed correctly on the terrain (finding 15) and new known lakes for its test.
+2. **The filter for position changes:** [protocol 3](../research/PROTOCOL_POSITIONS.md) passed narrowly (70.5 % of the artificial pairs rejected, 70 % needed). It is not in use, because work on motion between
+   image pairs has stopped; building it in would need another replay.
+3. **Benchmark:** [known events flagged, days of delay, false reports](BENCHMARK.md). To be extended with every new event.
 4. **Prospective test** of the slope layer. Set `HIMSAT_SLOPES_ENABLED=true` and run `himsat slopes update rasuwa-lhende` once. From then on
    every pass is appended to `slopes/passes.jsonl`, with its alarms or without any. Do not change the rule. Score it after
    one year: alarm passes against the budget of 5, and alarms against reported slope failures.
