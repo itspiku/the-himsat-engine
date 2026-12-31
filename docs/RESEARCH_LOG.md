@@ -320,6 +320,7 @@ measure has missed all five events. Track 117 had no images in the reference per
 | Rasuwa | 0 of 7 | 5 of 7 | 7 of 7 |
 | Piz Scerscen | 6 of 8 | 8 of 8 | 8 of 8 |
 | Blatten | 4 of 11 | 9 of 11 | 11 of 11 |
+| Chamoli | 0 of 10 | 5 of 10 | 10 of 10 |
 
 At Piz Scerscen a uniform slip of 4 m or more over a 900 m patch in the last weeks is therefore unlikely.
 

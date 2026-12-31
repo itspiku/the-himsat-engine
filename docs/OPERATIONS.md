@@ -132,7 +132,18 @@ line-of-sight velocities feed the same significance-gated anomaly test as other 
 (`insar_ratio`, `insar_mm_month` in `risk.yaml`). Free HyP3 accounts have a monthly job quota:
 monitor the AOIs that matter most.
 
-## 8. Known limitations
+## 8. Slope layer (experimental)
+
+`HIMSAT_SLOPES_ENABLED=true` adds slope motion and surface change to the map. Run
+`himsat slopes update <aoi>` once first: it downloads about two years of radar images per area, which takes
+hours. The layer never sends alerts. Treat a marked slope as a reason to look at other data, and never treat an
+unmarked slope as safe ([tests](MODEL_CARD.md#experimental-slope-layer)). When the archive changes, for example
+with a new satellite, the command lists the dates it levelled.
+
+## 9. Known limitations
+
+* Speeds are only measured between images of the same satellite. After a satellite is replaced, an orbit has no
+  speed for the first 12 days and fewer pairs for 36 days.
 
 * Sentinel-1 amplitude offset tracking resolves about 2–5 cm/day over ~1 km² after stacking.
   Slower creep (mm/month) needs the optional InSAR step (section 7). InSAR loses coherence on

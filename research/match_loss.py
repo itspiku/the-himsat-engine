@@ -16,43 +16,9 @@ from dataclasses import replace
 import common as C
 import experiments as X
 import numpy as np
-from scipy import ndimage
 
-from himsat.detect.profiles import MIN_CHIPS, match_quality
-from himsat.detect.slip_series import join_versions, nmad
-
-SCALE = 20.0  # scatter of a unit's match is ~0.02; times 20 it has the size of the slip scatter in metres
-FIRST = 12  # images that define each unit's usual match
-
-
-def unit_match(prof: np.ndarray, n: np.ndarray, size: int = 3) -> np.ndarray:
-    """Height of the peak of the summed curve of every unit."""
-    k = np.ones(size)
-    p = ndimage.convolve1d(ndimage.convolve1d(prof, k, 0, mode="constant"), k, 1, mode="constant")
-    c = np.round(ndimage.convolve1d(ndimage.convolve1d(n, k, 0, mode="constant"), k, 1, mode="constant"))
-    return np.where(c >= MIN_CHIPS, p.max(-1) / np.maximum(c, 1), np.nan)
-
-
-def remove_snow_pattern(v: np.ndarray, tr: C.Track, elev: np.ndarray, sat: np.ndarray) -> np.ndarray:
-    """Subtract what depends on height and facing direction in each pass (robust fit over all units)."""
-    out = np.full_like(v, np.nan)
-    h = (elev - np.nanmean(elev)) / 1000.0
-    x = np.stack([np.ones_like(h), h, h**2, h**3, tr.pe, tr.pn, h * tr.pe, h * tr.pn], -1)
-    for s in np.unique(sat):
-        i = np.flatnonzero(sat == s)
-        usual = np.nanmedian(v[i[:FIRST]], axis=0)
-        for t in i:
-            d = v[t] - usual
-            ok = np.isfinite(d)
-            if ok.sum() < 50:
-                continue
-            a, b, w = x[ok], d[ok], np.ones(ok.sum())
-            for _ in range(8):
-                c = np.linalg.lstsq(a * w[:, None], b * w, rcond=None)[0]
-                r = b - a @ c
-                w = np.sqrt(np.minimum(1.0, 1.5 * nmad(r) / np.maximum(np.abs(r), 1e-9)))
-            out[t] = d - x @ c
-    return out
+from himsat.detect.profiles import MATCH_SCALE, match_quality, unit_match
+from himsat.detect.slip_series import join_versions, remove_height_pattern
 
 
 class LossScene(X.Scene):
@@ -71,9 +37,9 @@ class LossScene(X.Scene):
             if k.sum() < 25:
                 continue
             tr = replace(tr, day=tr.day[k], sums=tr.sums[k], n=tr.n[k], sat=tr.sat[k])
-            y = -SCALE * np.stack([unit_match(p, n, g.size) for p, n in zip(tr.sums, tr.n, strict=True)])
+            y = -MATCH_SCALE * np.stack([unit_match(p, n, g.size) for p, n in zip(tr.sums, tr.n, strict=True)])
             y[:, ~self.watch] = np.nan
-            v = remove_snow_pattern(y, tr, a.elev, tr.sat)
+            v = remove_height_pattern(y, tr.pe, tr.pn, a.elev, tr.sat)
             spent, widen = np.zeros(len(v), bool), np.ones(len(v))
             if g.level:
                 m = np.array([match_quality(p, n, self.watch) for p, n in zip(tr.sums, tr.n, strict=True)])
@@ -93,7 +59,7 @@ class LossScene(X.Scene):
                 if s:
                     p = tr.sums[t].copy()
                     p[where] *= 1.0 - min(s, 1.0)
-                    v[t] = np.where(np.isfinite(quiet[t]), -SCALE * unit_match(p, tr.n[t], self.g.size) - cm[t], np.nan)
+                    v[t] = np.where(np.isfinite(quiet[t]), -MATCH_SCALE * unit_match(p, tr.n[t], self.g.size) - cm[t], np.nan)
             vs.append(v)
         return self.score(vs, only)["z"].reshape(len(self.day), -1)
 

@@ -1,0 +1,77 @@
+{
+ "0.4 m in 24 d": {
+  "found": 0.0,
+  "n": 11,
+  "median_lead_d": null
+ },
+ "1 m in 24 d": {
+  "found": 0.09,
+  "n": 11,
+  "median_lead_d": 2.3
+ },
+ "2 m in 24 d": {
+  "found": 0.36,
+  "n": 11,
+  "median_lead_d": 2.3
+ },
+ "4 m in 24 d": {
+  "found": 0.82,
+  "n": 11,
+  "median_lead_d": 5.8
+ },
+ "8 m in 24 d": {
+  "found": 1.0,
+  "n": 11,
+  "median_lead_d": 10.8
+ },
+ "0.4 m in 48 d": {
+  "found": 0.0,
+  "n": 11,
+  "median_lead_d": null
+ },
+ "1 m in 48 d": {
+  "found": 0.09,
+  "n": 11,
+  "median_lead_d": 2.3
+ },
+ "2 m in 48 d": {
+  "found": 0.36,
+  "n": 11,
+  "median_lead_d": 4.1
+ },
+ "4 m in 48 d": {
+  "found": 0.82,
+  "n": 11,
+  "median_lead_d": 7.3
+ },
+ "8 m in 48 d": {
+  "found": 1.0,
+  "n": 11,
+  "median_lead_d": 19.3
+ },
+ "0.4 m in 90 d": {
+  "found": 0.0,
+  "n": 11,
+  "median_lead_d": null
+ },
+ "1 m in 90 d": {
+  "found": 0.09,
+  "n": 11,
+  "median_lead_d": 2.3
+ },
+ "2 m in 90 d": {
+  "found": 0.27,
+  "n": 11,
+  "median_lead_d": 2.3
+ },
+ "4 m in 90 d": {
+  "found": 0.64,
+  "n": 11,
+  "median_lead_d": 14.3
+ },
+ "8 m in 90 d": {
+  "found": 1.0,
+  "n": 11,
+  "median_lead_d": 50.3
+ }
+}

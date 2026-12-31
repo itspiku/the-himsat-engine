@@ -9,9 +9,9 @@ that produced them.
 ## [Unreleased]
 
 ### Added
-- Experimental slope motion layer (`himsat slopes update <aoi>`, `/api/slopes`, a map toggle; off by default).
-  It found no warning before Rasuwa 2026, Chamoli 2021 or Blatten 2025 and exceeded its false-alarm budget in
-  one of two areas, so it never sends alerts and does not change the risk score. See the model card.
+- Experimental slope layer for motion and surface change (`himsat slopes update <aoi>`, `/api/slopes`, a map
+  toggle; off by default). In clean tests it missed every real failure, so it never sends alerts and does not
+  change the risk score. See the model card.
 - Handling of changes in the radar archive: a new geocoding or a new satellite (Sentinel-1C, 1D) moves steep
   slopes by metres in the images. The slope layer finds these changes and levels them.
 - Elevation data are cached on disk, with a public mirror as fallback when the catalogue is down.
@@ -33,6 +33,8 @@ that produced them.
 - nginx and systemd deployment examples, plus a contributing guide and security policy.
 
 ### Changed
+- Risk model `2026.12-8`: speeds are only measured between images of the same satellite. In the open archive,
+  Sentinel-1A, 1C and 1D images sit up to metres apart on steep slopes, which looked like motion.
 - Velocity significance tests use each site's measured repeatability as a noise floor and count
   independent acquisitions instead of pairs (risk model `2026.10-7`). In the Rasuwa hindcast this cut
   pre-event false alarms from 15 to 2.
