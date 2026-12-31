@@ -230,11 +230,11 @@ def test_live_monitoring_returns_to_failed_and_late_scenes(synthetic, monkeypatc
 
     monkeypatch.setattr(s2mod, "load_s2", flaky)
     res = _live_run(monkeypatch, aoi, settings, 36, start=T0 - timedelta(days=1))
-    assert res.scenes_failed == 1 and _statuses(settings)[failed] == ("failed", 1)
+    assert res.scenes_failed == 1 and _statuses(settings)[failed][0] == "failed"
     assert late not in _statuses(settings)  # not published yet
 
     _live_run(monkeypatch, aoi, settings, 37)
-    assert _statuses(settings)[failed] == ("failed", 2)  # tried again although newer scenes were processed
+    assert _statuses(settings)[failed][0] == "failed"  # tried again although newer scenes were processed
     broken.clear()
     FakeCatalog.hidden.clear()
     _live_run(monkeypatch, aoi, settings, 39)
@@ -265,6 +265,48 @@ def test_a_cycle_in_which_nothing_works_is_recorded_as_failed(synthetic, monkeyp
     with session_scope(settings.database_url) as s:
         runs = s.scalars(select(PipelineRun).order_by(PipelineRun.id)).all()
         assert [r.status for r in runs] == ["failed", "failed"] and "no network" in runs[1].error
+
+
+def test_a_long_outage_loses_no_scene_and_is_never_called_ok(synthetic, monkeypatch):
+    import himsat.pipeline.s1 as s1mod
+    import himsat.pipeline.s2 as s2mod
+    from himsat.db.models import PipelineRun
+    from himsat.db.session import session_scope
+
+    aoi, settings = synthetic
+    _live_run(monkeypatch, aoi, settings, 6, start=T0 - timedelta(days=1), dispatch=False)
+
+    def down(*a, **k):
+        raise OSError("storage is down")
+
+    good = s1mod.load_s1, s2mod.load_s2
+    monkeypatch.setattr(s1mod, "load_s1", down)
+    monkeypatch.setattr(s2mod, "load_s2", down)
+    for k in range(8):  # the catalogue lists new images, their storage does not answer
+        _live_run(monkeypatch, aoi, settings, 36 + k / 8, dispatch=False)
+    with session_scope(settings.database_url) as s:
+        runs = s.scalars(select(PipelineRun).order_by(PipelineRun.id)).all()
+        assert runs[0].status == "ok" and {r.status for r in runs[1:]} == {"failed"}
+    monkeypatch.setattr(s1mod, "load_s1", good[0])
+    monkeypatch.setattr(s2mod, "load_s2", good[1])
+    _live_run(monkeypatch, aoi, settings, 39, dispatch=False)
+    assert all(v[0] == "processed" for v in _statuses(settings).values())
+    with session_scope(settings.database_url) as s:
+        assert s.scalars(select(Alert)).first() is not None  # the lake that grew meanwhile
+
+
+def test_reading_an_old_scene_again_judges_with_everything_known_today(synthetic, monkeypatch):
+    from himsat.db.session import session_scope
+
+    aoi, settings = synthetic
+    _live_run(monkeypatch, aoi, settings, 39, start=T0 + timedelta(days=20), dispatch=False)
+    with session_scope(settings.database_url) as s:
+        newest = s.scalars(select(Site).where(Site.kind == "glacial_lake")).one().latest_assessed_at
+    _live_run(monkeypatch, aoi, settings, 39, start=T0 - timedelta(days=1), dispatch=False)  # himsat run --start <old date>
+    with session_scope(settings.database_url) as s:
+        lake = s.scalars(select(Site).where(Site.kind == "glacial_lake")).one()
+        assert lake.latest_assessed_at >= newest
+        assert all(a.issued_at >= T0 + timedelta(days=20) for a in s.scalars(select(Alert)))
 
 
 def test_a_dead_sms_gateway_does_not_lose_the_alert(synthetic, monkeypatch):
@@ -346,9 +388,15 @@ def test_a_pond_beside_a_lake_does_not_replace_it(session):
     pond = det(Point(85.5345, 28.33).buffer(0.0003), 6_000)
     west, east = det(lake.intersection(box(85.5, 28.3, 85.5299, 28.4)), 300_000), det(
         lake.intersection(box(85.5301, 28.3, 85.56, 28.4)), 290_000)
-    out = _one_per_site(session, ctx, [west, east, pond])
+    out = [x for x, _ in _one_per_site(session, ctx, [west, east, pond])]
     assert sorted(x.area_m2 for x in out) == [6_000, 590_000]  # ice had cut the lake in two
     assert next(x for x in out if x.area_m2 == 6_000).attrs["not_site"] == site.id
+
+    # the lake has quadrupled, and a separate piece lies inside the old outline: both belong to it
+    grown = det(Point(85.53, 28.33).buffer(0.008).difference(Point(85.53, 28.33).buffer(0.001)), 2_300_000)
+    piece = det(Point(85.53, 28.33).buffer(0.0008), 20_000)
+    out = _one_per_site(session, ctx, [grown, piece], {id(grown): ("a", True), id(piece): ("b", True)})
+    assert [(x.area_m2, known) for x, known in out] == [(2_320_000, ("a", True))]
 
 
 def test_a_dammed_river_is_found_when_radar_confirms_the_slide_later(session):
@@ -375,6 +423,26 @@ def test_a_dammed_river_is_found_when_radar_confirms_the_slide_later(session):
     site = session.scalars(select(Site).where(Site.kind == "barrier_lake")).one()
     assert touched == {site.id} and site.attrs["barrier"] and site.first_seen == T0
     assert barrier_lakes_behind(session, ctx, slide, slide.detected_at, [], touched) == 0  # once only
+
+
+def test_a_radar_image_processed_late_still_confirms_a_slide(session):
+    from types import SimpleNamespace
+
+    from shapely.geometry import Point
+
+    from himsat.db.models import AOI, ChangeEvent
+    from himsat.geo.geometry import set_geom
+    from himsat.pipeline.s1 import _confirming_event
+
+    session.add(AOI(id="a", name="A"))
+    ev = [ChangeEvent(aoi_id="a", kind="mass_movement", sensor="S1", detected_at=T0 + timedelta(days=d), lon=85.53, lat=28.31,
+                      area_m2=4e5, confidence=0.9, attrs={"orbit": orbit}) for d, orbit in ((8, 19), (5, 85))]
+    for e in ev:
+        set_geom(e, Point(85.53, 28.31).buffer(0.003))
+        session.add(e)
+    session.flush()
+    late = _acq("S1", T0 + timedelta(days=5), 85)  # the image of day 5 arrives after that of day 8
+    assert _confirming_event(session, SimpleNamespace(cfg=SimpleNamespace(id="a")), ev[1], late) is ev[0]
 
 
 def test_composites_are_kept_only_for_scenes_that_succeed(tmp_path):

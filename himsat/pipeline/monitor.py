@@ -22,7 +22,7 @@ from pathlib import Path
 import numpy as np
 from rasterio.errors import RasterioIOError
 from shapely.geometry import shape
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from himsat.alerts.llm import LLMClient
@@ -42,7 +42,7 @@ from himsat.sites import inventory as inv
 log = logging.getLogger(__name__)
 SCENE_ATTEMPTS = 3  # within one cycle
 CATCH_UP_DAYS = 45  # live monitoring returns to scenes that failed or were published late, up to this age
-MAX_FAILURES = 5  # cycles in which a scene may fail before it is given up
+MAX_FAILURES = 5  # after failing in so many cycles in which other scenes worked, a scene is tried only once a day
 
 
 @dataclass
@@ -139,12 +139,24 @@ def run_insar(ctx: AOIContext, db_url: str | None, start: datetime, end: datetim
                               item_ids=[prod.path.name]))
             now = prod.sec_time + opts.data_latency if opts.replay else utcnow()
             for sid in sorted(touched):
-                _, alert = assessor.assess(session, session.get(Site, sid), as_of=prod.sec_time, now=now)
+                site = session.get(Site, sid)
+                as_of = prod.sec_time
+                if not opts.replay and site.latest_assessed_at is not None:
+                    as_of = max(as_of, site.latest_assessed_at)
+                _, alert = assessor.assess(session, site, as_of=as_of, now=now)
                 if alert is not None:
                     res.alerts.append(alert.id)
         ingested += 1
         say(f"InSAR {prod.path.name}: {n} site observations")
     return {"pairs": len(pairs), "submitted": submitted, "products": len(products), "ingested": ingested}
+
+
+def _resting(row: Scene, now: datetime) -> bool:
+    """A scene that keeps failing while others work is tried once a day instead of in every cycle."""
+    st = row.stats or {}
+    if row.status != "failed" or st.get("failures", 0) < MAX_FAILURES or not st.get("last_try"):
+        return False
+    return now - datetime.fromisoformat(st["last_try"]) < timedelta(hours=24)
 
 
 def _to_catch_up(session: Session, cfg: AOIConfig, acqs: list[Acquisition], since: datetime) -> set[tuple[str, str]]:
@@ -162,9 +174,27 @@ def _to_catch_up(session: Session, cfg: AOIConfig, acqs: list[Acquisition], sinc
         row = rows.get((a.sensor, a.key))
         if a.datetime < max(since, began) or row is None or row.status not in ("pending", "failed"):
             continue
-        if (row.stats or {}).get("failures", 0) < MAX_FAILURES:
-            out.add((a.sensor, a.key))
+        out.add((a.sensor, a.key))
     return out
+
+
+def _close_run(session: Session, cfg: AOIConfig, run: PipelineRun, res: CycleResult, failed: list[tuple[str, str]], live: bool) -> None:
+    """Status of the run. A run without any success while images are waiting is a failure, however short its list was."""
+    now, rows = utcnow(), []
+    if live:
+        rows = [r for r in session.scalars(select(Scene).where(Scene.aoi_id == cfg.id, Scene.status == "failed"))
+                if now - r.acquired_at <= timedelta(days=CATCH_UP_DAYS)]
+        if res.scenes_processed:  # in an outage nothing is counted against a single scene
+            for r in rows:
+                if (r.sensor, r.key) in failed:
+                    r.stats = {**(r.stats or {}), "failures": int((r.stats or {}).get("failures", 0)) + 1, "last_try": now.isoformat()}
+    newest = session.scalar(select(func.max(Scene.acquired_at)).where(Scene.aoi_id == cfg.id, Scene.status == "processed"))
+    missing_newest = any(newest is None or r.acquired_at > newest for r in rows)
+    if res.scenes_processed == 0 and (res.scenes_failed or missing_newest):
+        run.status, run.error = "failed", f"no scene was processed and {max(res.scenes_failed, len(rows))} failed"
+    else:
+        run.status = "partial" if res.scenes_failed or rows else "ok"
+    res.stats["scenes_waiting"] = len(rows)
 
 
 def _register(session: Session, cfg: AOIConfig, acqs: list[Acquisition]) -> None:
@@ -201,7 +231,7 @@ def _run_cycle(aoi_id: str, opts: CycleOptions | None, db_url: str | None, setti
     ctx = AOIContext(cfg, settings, products_dir=opts.products_dir)
     segmenter = get_segmenter(settings)
     llm = LLMClient.from_settings(settings)
-    assessor = Assessor(ctx, settings, llm, dispatch=opts.dispatch and not opts.replay)
+    assessor = Assessor(ctx, settings, llm, dispatch=opts.dispatch and not opts.replay, simulate=opts.hindcast)
     say = opts.progress or (lambda m: log.info(m))
 
     with session_scope(db_url) as session:
@@ -246,10 +276,10 @@ def _run_cycle(aoi_id: str, opts: CycleOptions | None, db_url: str | None, setti
         done = {(s.sensor, s.key) for s in session.scalars(
             select(Scene).where(Scene.aoi_id == cfg.id, Scene.status.in_(("processed", "skipped"))))}
         late = _to_catch_up(session, cfg, acqs, catch_up_since) if live else set()
-        given_up = {(s.sensor, s.key) for s in session.scalars(
-            select(Scene).where(Scene.aoi_id == cfg.id, Scene.status == "failed"))
-            if live and (s.stats or {}).get("failures", 0) >= MAX_FAILURES}
-    todo = [a for a in acqs if (a.sensor, a.key) not in done | given_up
+        resting = {(s.sensor, s.key) for s in session.scalars(
+            select(Scene).where(Scene.aoi_id == cfg.id, Scene.status == "failed")) if live and _resting(s, utcnow())}
+    failed: list[tuple[str, str]] = []
+    todo = [a for a in acqs if (a.sensor, a.key) not in done | resting
             and (a.datetime >= start or (a.sensor, a.key) in late)]
     if late:
         say(f"catching up on {len(late)} earlier scene(s) that failed or were published late")
@@ -274,8 +304,8 @@ def _run_cycle(aoi_id: str, opts: CycleOptions | None, db_url: str | None, setti
             for sid in sorted(touched):
                 site = session.get(Site, sid)
                 as_of = acq.datetime
-                if live and site.latest_assessed_at is not None:
-                    as_of = max(as_of, site.latest_assessed_at)  # a late scene adds to what is known today
+                if not opts.replay and site.latest_assessed_at is not None:
+                    as_of = max(as_of, site.latest_assessed_at)  # an older scene adds to what is known today
                 _, alert = assessor.assess(session, site, as_of=as_of, now=now)
                 if alert is not None:
                     created.append(alert.id)
@@ -313,10 +343,9 @@ def _run_cycle(aoi_id: str, opts: CycleOptions | None, db_url: str | None, setti
                 sc = session.scalars(select(Scene).where(Scene.aoi_id == cfg.id, Scene.sensor == acq.sensor,
                                                          Scene.key == acq.key)).first()
                 if sc:
-                    failures = int((sc.stats or {}).get("failures", 0)) + 1
-                    sc.status, sc.stats = "failed", {"error": str(e)[:500], "failures": failures}
-                    if failures >= MAX_FAILURES:
-                        log.error("scene %s failed in %d cycles and is given up", acq.key, failures)
+                    keep = {k: v for k, v in (sc.stats or {}).items() if k in ("failures", "last_try")}
+                    sc.status, sc.stats = "failed", {**keep, "error": str(e)[:500]}
+                    failed.append((acq.sensor, acq.key))
 
     if settings.insar_enabled and "INSAR" in opts.sensors:
         try:
@@ -339,10 +368,7 @@ def _run_cycle(aoi_id: str, opts: CycleOptions | None, db_url: str | None, setti
     with session_scope(db_url) as session:
         run = session.get(PipelineRun, res.run_id)
         run.finished_at = utcnow()
-        nothing_worked = res.scenes_failed > 0 and res.scenes_processed == 0
-        run.status = "failed" if nothing_worked else "partial" if res.scenes_failed else "ok"
-        if nothing_worked:
-            run.error = f"{res.scenes_failed} scenes failed and none was processed"
+        _close_run(session, cfg, run, res, failed, live)
         res.stats = {**res.stats, "processed": res.scenes_processed, "skipped": res.scenes_skipped,
                      "failed": res.scenes_failed, "alerts": len(res.alerts), "start": start.isoformat(),
                      "end": end.isoformat()}

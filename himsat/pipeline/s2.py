@@ -60,9 +60,18 @@ def process_s2(session: Session, ctx: AOIContext, acq: Acquisition, segmenter: S
             seg = segmenter.segment(scene, terrain)
         return scene, seg, *_lakes_of(ctx, tile, scene, seg)
 
+    found: list[tuple[LakeDetection, str, bool]] = []  # recorded together: ice or a tile edge may cut one lake in two
     for tile, prep in ctx.ahead(prepare, ctx.tiles):
         if prep is not None:
-            _process_s2_tile(session, ctx, acq, named_places, touched, tile, *prep, stats)
+            _process_s2_tile(session, ctx, acq, touched, tile, *prep, stats, found)
+    known = {id(lk): (method, glacial) for lk, method, glacial in found}
+    for lk, (method, glacial) in _one_per_site(session, ctx, [lk for lk, *_ in found], known):
+        site = _record_lake(session, ctx, lk, acq, method, glacial, named_places)
+        if site is not None:
+            touched.add(site.id)
+            stats["lakes"] += 1
+            if site.first_seen == acq.datetime:
+                stats["new_sites"] += 1
     return stats
 
 
@@ -77,13 +86,14 @@ def _lakes_of(ctx: AOIContext, tile: Tile, scene, seg) -> tuple[list[LakeDetecti
     return lakes, inv_dist
 
 
-def _process_s2_tile(session: Session, ctx: AOIContext, acq: Acquisition, named_places: list, touched: set[int], tile: Tile,
-                     scene, seg, lakes: list[LakeDetection], inv_dist: np.ndarray | None, stats: dict) -> None:
+def _process_s2_tile(session: Session, ctx: AOIContext, acq: Acquisition, touched: set[int], tile: Tile,
+                     scene, seg, lakes: list[LakeDetection], inv_dist: np.ndarray | None, stats: dict,
+                     found: list[tuple[LakeDetection, str, bool]]) -> None:
     stats["tiles"] += 1
     st = ctx.tile_static(tile)
     valid = seg.classes != INVALID
     comp_before = None
-    for lk in _one_per_site(session, ctx, lakes):
+    for lk in lakes:
         # below the glacial-lake elevation only lakes close to *inventoried* glaciers count
         # (seasonal snow would otherwise make every valley pond "glacial")
         near_inv = False
@@ -97,17 +107,13 @@ def _process_s2_tile(session: Session, ctx: AOIContext, acq: Acquisition, named_
             lake_px = rasterize([lk.geom_lonlat], tile.grid)
             lk.attrs["was_dry_land"] = (_was_dry_land(comp_before or None, lake_px, days_since_epoch(acq.datetime))
                                         or _recent_new_water(session, ctx, lk, acq.datetime))
-        site = _record_lake(session, ctx, lk, acq, seg.method, glacial, named_places)
-        if site is not None:
-            touched.add(site.id)
-            stats["lakes"] += 1
-            if site.first_seen == acq.datetime:
-                stats["new_sites"] += 1
+        found.append((lk, seg.method, glacial))
     stats["events"] += _optical_change(session, ctx, tile, acq, scene.bands, valid, st, touched)
     _update_composite(ctx, tile, acq.datetime, scene.bands, valid)
 
 
-def _one_per_site(session: Session, ctx: AOIContext, lakes: list[LakeDetection]) -> list[LakeDetection]:
+def _one_per_site(session: Session, ctx: AOIContext, lakes: list[LakeDetection],
+                  known: dict[int, tuple[str, bool]] | None = None) -> list[tuple[LakeDetection, tuple[str, bool]]]:
     """Join the parts of a known lake that ice or shadow cut apart, and keep its neighbours out of its record.
 
     Matching allows ~40 m of slack, so a pond next to a lake also matches the lake. Taken one by one, the last
@@ -130,10 +136,11 @@ def _one_per_site(session: Session, ctx: AOIContext, lakes: list[LakeDetection])
             out += ps
             continue
         outline = from_geojson(sites[sid].geom)
+        # a part of the lake: mostly inside the known outline, or covering most of it (a lake that has grown a lot)
         inside = [p for p in ps if outline is not None and p.geom_lonlat.intersection(outline).area
-                  >= 0.5 * p.geom_lonlat.area]
+                  >= 0.5 * min(p.geom_lonlat.area, outline.area)]
         main = max(inside or ps, key=lambda p: p.area_m2)
-        inside = inside or [main]
+        inside, largest = inside or [main], main
         for p in ps:
             if all(p is not q for q in inside):
                 p.attrs["not_site"] = sid  # a neighbour: it may become a site of its own
@@ -150,8 +157,9 @@ def _one_per_site(session: Session, ctx: AOIContext, lakes: list[LakeDetection])
                 turbidity=sum(t * a for t, a in turb) / sum(a for _, a in turb) if turb else None,
                 glacier_distance_m=min(dist) if dist else main.glacier_distance_m,
                 max_surrounding_slope_deg=max(walls) if walls else main.max_surrounding_slope_deg)
+            known = {**(known or {}), id(main): (known or {}).get(id(largest), ("", False))}
         out.append(main)
-    return out
+    return [(lk, (known or {}).get(id(lk), ("", False))) for lk in out]
 
 
 def _record_lake(session: Session, ctx: AOIContext, lk: LakeDetection, acq: Acquisition, method: str,
@@ -232,7 +240,9 @@ def barrier_lakes_behind(session: Session, ctx: AOIContext, slide: ChangeEvent, 
     from datetime import timedelta
 
     q = select(ChangeEvent).where(ChangeEvent.aoi_id == ctx.cfg.id, ChangeEvent.kind == "new_water",
-                                  ChangeEvent.detected_at >= when - timedelta(days=days), ChangeEvent.detected_at <= when,
+                                  # an image processed late may confirm a slide after the water was seen
+                                  ChangeEvent.detected_at >= when - timedelta(days=days),
+                                  ChangeEvent.detected_at <= when + timedelta(days=days),
                                   ChangeEvent.lon.between(slide.lon - radius_deg, slide.lon + radius_deg),
                                   ChangeEvent.lat.between(slide.lat - radius_deg, slide.lat + radius_deg))
     n = 0

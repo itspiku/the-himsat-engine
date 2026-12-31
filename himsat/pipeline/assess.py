@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -20,14 +20,17 @@ from himsat.risk.model import RiskModel
 from himsat.sites import inventory as inv
 
 log = logging.getLogger(__name__)
+KEEP_LEVEL = timedelta(days=45)
 
 
 class Assessor:
-    def __init__(self, ctx: AOIContext, settings: Settings, llm: LLMClient | None, dispatch: bool = True):
+    def __init__(self, ctx: AOIContext, settings: Settings, llm: LLMClient | None, dispatch: bool = True,
+                 simulate: bool = False):
         self.ctx = ctx
         self.settings = settings
         self.llm = llm
         self.dispatch = dispatch
+        self.simulate = simulate  # hindcasts: treat alerts that would go out by themselves as sent
         self.model = RiskModel()
         self._assets: list[dict] | None = None
         self._assets_key = ""
@@ -73,10 +76,11 @@ class Assessor:
         session.add(ra)
         session.flush()
         newest = site.latest_assessed_at is None or as_of >= site.latest_assessed_at
-        # Missing measurements are not good news: keep the last measured level (and its date) on the map.
+        # Missing measurements are not good news: keep the last measured level (and its date) on the map for a while.
         lower = RANK.get(result.level, 0) < RANK.get(site.latest_level, -1)
-        if newest and (result.evidence_current or not lower):
+        old = site.latest_assessed_at is not None and as_of - site.latest_assessed_at > KEEP_LEVEL
+        if newest and (result.evidence_current or not lower or old):
             site.latest_level, site.latest_score, site.latest_assessed_at = result.level, result.score, as_of
         alert = process_assessment(session, site, ra, result, llm=self.llm, settings=self.settings, now=now,
-                                   dispatch=self.dispatch)
+                                   dispatch=self.dispatch, simulate=self.simulate)
         return ra, alert

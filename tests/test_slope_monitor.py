@@ -137,7 +137,7 @@ def test_an_archive_change_inside_the_reference_year_splits_the_reference(monkey
     m = _world(monkeymodule, tmp_path_factory.mktemp("jump"), slip_m=0.0, jump_at=datetime(2024, 5, 1, tzinfo=UTC))
     monkeypatch.setattr(P.T, "version_breaks", _breaks_small)
     res = m.update(end=END)
-    note = next((m.root / "curves").glob("ref2024/*/reference.json")).read_text()
+    note = next((m.root / P.CURVES).glob("ref2024/*/reference.json")).read_text()
     assert "2024-05" in note or "2024-04" in note
     assert res.version_changes and not res.alarms
 

@@ -103,7 +103,8 @@ def lake_features(obs: list[Obs], as_of: datetime, cfg: dict, attrs: dict) -> tu
 
     _event_features(obs, as_of, w, feats)
     recent_all = [o for o in good if _in_window(o, as_of, 0, w["recent_days"])]
-    feats["evidence_current"] = 1.0 if recent_all else 0.0
+    # "the lake is calm" needs a comparison, not just a recent image
+    feats["evidence_current"] = 1.0 if recent_all and feats["lake_growth_recent_pct"] is not None else 0.0
     has_cmp = feats["lake_growth_recent_pct"] is not None
     q = sum(o.quality for o in recent_all) / len(recent_all) if recent_all else 0.0
     conf = 0.2 + (0.35 if recent_all else 0.0) + (0.25 if has_cmp else 0.0) + 0.2 * q
@@ -147,14 +148,12 @@ def ice_features(obs: list[Obs], as_of: datetime, cfg: dict, attrs: dict) -> tup
          and o.values.get("coverage", 0) >= 0.2 and o.values.get("n_points", 0) >= 4],
         key=lambda o: o.observed_at)
     _event_features(obs, as_of, w, feats)
-    insar_now = any(o.kind == "insar_los" and _in_window(o, as_of, 0, 2 * w["recent_days"]) for o in obs)
-    feats["evidence_current"] = 1.0 if insar_now else 0.0
+    # "the slope is calm" needs a speed compared with its baseline: here, or from interferometry (_insar_features)
+    feats["evidence_current"] = 0.0
     if not vel:
         _insar_features(obs, as_of, w, feats)
         return feats, 0.15
     recent = [o for o in vel if _in_window(o, as_of, 0, w["recent_days"])]
-    if recent:
-        feats["evidence_current"] = 1.0
     base, seasonal = _baseline(vel, as_of, w)
     feats["velocity_seasonal_baseline"] = 1.0 if seasonal else 0.0
     enough_base = len(base) >= (SEASON_MIN_PAIRS if seasonal else w["velocity_min_baseline_pairs"])
@@ -175,6 +174,9 @@ def ice_features(obs: list[Obs], as_of: datetime, cfg: dict, attrs: dict) -> tup
             # a speed-up only counts when it is statistically significant and physically material
             significant = z >= w.get("velocity_min_z", 3.0) and v_now >= MIN_V
             feats["velocity_ratio"] = v_now / max(v_base, RATIO_FLOOR) if significant else 1.0
+            # fast but uncertain is not calm: no all-clear from it
+            fast = v_now >= MIN_V and v_now / max(v_base, RATIO_FLOOR) >= 1.5
+            feats["evidence_current"] = 1.0 if significant or not fast else 0.0
             # sustained acceleration: consecutive latest images above the baseline. One image is paired with up to
             # three earlier ones, and those pairs share its noise, so together they count once.
             by_image: dict[datetime, list[Obs]] = {}
@@ -215,6 +217,7 @@ def _insar_features(obs: list[Obs], as_of: datetime, w: dict, feats: dict) -> No
     base, _ = _baseline(ins, as_of, w)
     if not recent or len(base) < 2:
         return
+    feats["evidence_current"] = 1.0
     wr = weighted_mean([o.values["v_los_m_day"] for o in recent], [o.values["v_los_se"] for o in recent], min_se=1e-6)
     wb = weighted_mean([o.values["v_los_m_day"] for o in base], [o.values["v_los_se"] for o in base], min_se=1e-6)
     (vr, sr), (vb, sb) = wr, wb

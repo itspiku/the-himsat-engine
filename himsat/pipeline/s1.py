@@ -479,8 +479,11 @@ def _after_wet_snow(session: Session, ctx: AOIContext, ev, acq: Acquisition, day
 
 def _confirming_event(session: Session, ctx: AOIContext, ev, acq: Acquisition, days: int = 15,
                       kind: str = "mass_movement"):
-    """A prior strong change from a *different* relative orbit overlapping this one (within ``days``)."""
-    for other in _overlapping_events(session, ctx, ev, acq.datetime - timedelta(days=days), acq.datetime):
+    """A strong change from a *different* relative orbit overlapping this one (within ``days``).
+
+    Processing runs forward in time, so it is an earlier one, except for an image that is processed late.
+    """
+    for other in _overlapping_events(session, ctx, ev, acq.datetime - timedelta(days=days), acq.datetime + timedelta(days=days)):
         a = other.attrs or {}
         if other.kind != kind or a.get("orbit") == acq.relative_orbit or a.get("disturbed") or a.get("snow_like"):
             continue

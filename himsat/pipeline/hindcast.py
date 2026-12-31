@@ -92,7 +92,7 @@ def reassess(aoi_id: str, db_url: str, *, hindcast: bool = True, data_latency: t
         settings = settings.model_copy(update={"dispatch_enabled": False})
     cfg = get_aoi(aoi_id)
     ctx = AOIContext(cfg, settings)
-    assessor = Assessor(ctx, settings, LLMClient.from_settings(settings), dispatch=not hindcast)
+    assessor = Assessor(ctx, settings, LLMClient.from_settings(settings), dispatch=not hindcast, simulate=hindcast)
     with session_scope(db_url) as s:
         if (guard_dispatched or not hindcast) and s.scalar(
                 select(Alert.id).where(Alert.status == "dispatched").limit(1)):
@@ -197,7 +197,7 @@ def build_report(aoi_id: str, db_url: str, start: datetime, end: datetime, event
             "id": a.id, "site": site_by_id[a.site_id].code if a.site_id in site_by_id else a.site_id,
             "level": a.level, "kind": a.kind, "evidence_at": a.issued_at, "available_at": a.created_at,
             "lead_time_h": lead(a.created_at), "pre_event": (a.created_at < event_time) if event_time else None,
-            "generator": a.generator, "title_en": a.title_en, "title_ne": a.title_ne, "body_en": a.body_en,
+            "without_review": a.dispatched_at is not None, "generator": a.generator, "title_en": a.title_en, "title_ne": a.title_ne, "body_en": a.body_en,
             "body_ne": a.body_ne, "sms_en": a.sms_en, "sms_ne": a.sms_ne,
         } for a in alerts]
         ev_rows = [{"kind": e.kind, "sensor": e.sensor, "at": e.detected_at, "pre_at": e.pre_at, "lon": e.lon,
@@ -340,11 +340,12 @@ def render_markdown(r: dict) -> str:
     if not r["alerts"]:
         L.append("None.\n")
     else:
-        L.append("| available | lead time | site | level | kind | generator |\n|---|---|---|---|---|---|")
+        L.append("| available | relative to the event | site | level | kind | handling | generator |\n|---|---|---|---|---|---|---|")
         for a in r["alerts"]:
             h = a["lead_time_h"]
-            lt = "–" if h is None else (f"**{h:.1f} h before**" if h >= 0 else f"{-h:.1f} h after")
-            L.append(f"| {_fmt_t(a['available_at'])} | {lt} | {a['site']} | {a['level'].upper()} | {a['kind']} | {a['generator']} |")
+            lt = "–" if h is None else (f"{h:.1f} h before" if h >= 0 else f"{-h:.1f} h after")
+            how = {True: "sent without review", False: "waits for an officer"}.get(a.get("without_review"), "–")
+            L.append(f"| {_fmt_t(a['available_at'])} | {lt} | {a['site']} | {a['level'].upper()} | {a['kind']} | {how} | {a['generator']} |")
         L.append("")
     L.append(f"Pre-event alerts: **{len(pre_alerts)}**; post-event alerts: {len(post_alerts)}.\n")
     if r["focus_sites"]:

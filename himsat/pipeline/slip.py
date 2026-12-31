@@ -48,6 +48,7 @@ from himsat.risk.sequential import network_thresholds, slope_scores
 
 log = logging.getLogger(__name__)
 CELL_PX = P.CELL
+CURVES = "curves-2"  # raised when the curves change their meaning (2: correct radar path), so that old ones are not mixed in
 SCALE, NODATA = 20.0, -32768  # images are cached as int16 in steps of 0.05 dB
 
 
@@ -199,7 +200,7 @@ class SlopeMonitor:
         return 39.0
 
     def _folder(self, orbit: int, pol: str, year: int) -> Path:
-        return self.root / "curves" / f"ref{year}" / f"R{orbit:03d}_{pol}"
+        return self.root / CURVES / f"ref{year}" / f"R{orbit:03d}_{pol}"
 
     def _add_track(self, track: list[Acquisition], pol: str, folder: Path, window: tuple[datetime, datetime],
                    since: datetime, say: Callable[[str], None]) -> int:
@@ -327,7 +328,7 @@ class SlopeMonitor:
         """Standardised score of every slope unit for every pass up to ``end``: slip (``y``) or ``loss`` of match."""
         per: dict[str, list] = defaultdict(list)
         changes: dict[str, list[str]] = {}
-        for folder in sorted((self.root / "curves" / f"ref{end.year - 1}").glob("R*")):
+        for folder in sorted((self.root / CURVES / f"ref{end.year - 1}").glob("R*")):
             pos = self._positions(folder, end)
             if pos is None:
                 continue
