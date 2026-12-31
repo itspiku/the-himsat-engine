@@ -48,6 +48,8 @@ that produced them.
   a warning. Every other pre-event alert counts as a potential false alarm.
 
 ### Fixed
+- A cut-off download no longer loses its scene. GDAL kept the incomplete part and gave it back on every retry of the
+  same address, until the process was restarted; retries now use a new address.
 - A damaged file in the image cache no longer blocks its scene for ever: it is fetched again. Two processes that
   share the cache no longer write into the same temporary file, which was one way to damage it.
 - The first requests to a new SQLite database no longer fail with "database is locked".
