@@ -33,6 +33,8 @@ that produced them.
 - nginx and systemd deployment examples, plus a contributing guide and security policy.
 
 ### Changed
+- The README, the map and the alert texts describe HimSat as monitoring, not as early warning: it ranks sites and shows
+  changes after an event. It has not predicted a slope failure.
 - **Every alert now waits for an officer by default**, also HIGH ones. To keep the old behaviour, set
   `HIMSAT_AUTO_DISPATCH_LEVELS=high`.
 - Hindcasts assume that an officer approves every alert at once. So each danger counts once, and repeats and all-clears

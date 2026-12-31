@@ -137,8 +137,8 @@ UNCONFIRMED = {
 }
 
 FOOTER = {
-    "en": "Automated satellite early warning (HimSat Engine). Follow local authorities. Emergency: {hotline}.",
-    "ne": "यो स्याटेलाइट तस्बिरमा आधारित स्वचालित पूर्वचेतावनी हो (HimSat)। स्थानीय प्रशासनको निर्देशन पालना गर्नुहोस्। आपतकालीन सम्पर्क: {hotline}।",
+    "en": "Satellite-based alert (HimSat Engine). Follow local authorities. Emergency: {hotline}.",
+    "ne": "यो स्याटेलाइट तस्बिरमा आधारित स्वचालित सूचना हो (HimSat)। स्थानीय प्रशासनको निर्देशन पालना गर्नुहोस्। आपतकालीन सम्पर्क: {hotline}।",
 }
 
 

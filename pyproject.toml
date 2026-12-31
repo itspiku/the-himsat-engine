@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "himsat"
 version = "1.0.0"
-description = "HimSat Engine — open-source satellite early warning for Himalayan glacier and glacial-lake hazards"
+description = "HimSat Engine — open-source satellite monitoring of Himalayan glaciers, glacial lakes and steep slopes"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"

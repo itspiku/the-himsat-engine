@@ -68,7 +68,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     setup_logging(settings.log_level, settings.log_json)
     init_db(settings.database_url)
     app = FastAPI(title="HimSat Engine API", version=__version__,
-                  description="Satellite early warning for Himalayan glacier and glacial-lake hazards. "
+                  description="Satellite monitoring of Himalayan glaciers, glacial lakes and steep slopes. "
                               "Public endpoints are read-only; /api/admin requires an X-API-Key.")
     app.state.settings = settings
     app.add_middleware(GZipMiddleware, minimum_size=1024)

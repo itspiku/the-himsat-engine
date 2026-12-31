@@ -2,7 +2,7 @@ export type Lang = "ne" | "en";
 
 const STRINGS = {
   title: { en: "HimSat Engine", ne: "हिमस्याट इन्जिन" },
-  subtitle: { en: "Glacier & glacial-lake early warning from space", ne: "अन्तरिक्षबाट हिमनदी र हिमताल पूर्वचेतावनी" },
+  subtitle: { en: "Glaciers, lakes and slopes watched from space", ne: "अन्तरिक्षबाट हिमनदी, हिमताल र भिरको अनुगमन" },
   live: { en: "Live", ne: "प्रत्यक्ष" },
   hindcast: { en: "Hindcast", ne: "पुनरावलोकन" },
   admin: { en: "Admin", ne: "प्रशासन" },
@@ -76,8 +76,8 @@ const STRINGS = {
   noHindcasts: { en: "No hindcast reports yet. Run `himsat hindcast …`.", ne: "पुनरावलोकन प्रतिवेदन छैन।" },
   emergency: { en: "Emergency: 100 (Nepal Police)", ne: "आपतकालीन सम्पर्क: १०० (नेपाल प्रहरी)" },
   disclaimer: {
-    en: "Automated satellite-based early warning. Always follow instructions from local authorities.",
-    ne: "यो स्याटेलाइटमा आधारित स्वचालित पूर्वचेतावनी हो। सधैं स्थानीय प्रशासनको निर्देशन पालना गर्नुहोस्।",
+    en: "Automatic satellite monitoring, not an official warning. Always follow instructions from local authorities.",
+    ne: "यो स्याटेलाइटमा आधारित स्वचालित अनुगमन हो, आधिकारिक चेतावनी होइन। सधैं स्थानीय प्रशासनको निर्देशन पालना गर्नुहोस्।",
   },
   aboutText: {
     en: "HimSat watches Himalayan glaciers, glacial lakes and steep ice/rock slopes with free Copernicus Sentinel-1 radar (sees through clouds) and Sentinel-2 optical images. It maps lakes, measures how fast ice and rock are moving, detects fresh landslide and avalanche scars, traces the downstream flood path, and issues bilingual alerts when observed change makes a site dangerous. It cannot see every danger: it gave no warning before the Rasuwa event of 26 August 2026. No alert does not mean safe.",

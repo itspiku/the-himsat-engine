@@ -19,7 +19,7 @@ from himsat import __version__
 from himsat.config import get_settings, load_aois
 from himsat.util import parse_date, setup_logging
 
-app = typer.Typer(help="HimSat Engine — satellite early warning for glacier & glacial-lake hazards",
+app = typer.Typer(help="HimSat Engine — satellite monitoring of glaciers, glacial lakes and steep slopes",
                   no_args_is_help=True, pretty_exceptions_show_locals=False)
 db_app = typer.Typer(help="Database", no_args_is_help=True)
 aoi_app = typer.Typer(help="Areas of interest", no_args_is_help=True)
