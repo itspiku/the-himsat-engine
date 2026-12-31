@@ -1,0 +1,79 @@
+{
+ "positions": 12,
+ "positions_scored": 11,
+ "0.4 m in 24 d": {
+  "found": 0.0,
+  "n": 11,
+  "median_lead_d": null
+ },
+ "1 m in 24 d": {
+  "found": 0.0,
+  "n": 11,
+  "median_lead_d": null
+ },
+ "2 m in 24 d": {
+  "found": 0.0,
+  "n": 11,
+  "median_lead_d": null
+ },
+ "4 m in 24 d": {
+  "found": 0.45,
+  "n": 11,
+  "median_lead_d": 2.3
+ },
+ "8 m in 24 d": {
+  "found": 0.91,
+  "n": 11,
+  "median_lead_d": 5.8
+ },
+ "0.4 m in 48 d": {
+  "found": 0.0,
+  "n": 11,
+  "median_lead_d": null
+ },
+ "1 m in 48 d": {
+  "found": 0.0,
+  "n": 11,
+  "median_lead_d": null
+ },
+ "2 m in 48 d": {
+  "found": 0.0,
+  "n": 11,
+  "median_lead_d": null
+ },
+ "4 m in 48 d": {
+  "found": 0.36,
+  "n": 11,
+  "median_lead_d": 2.3
+ },
+ "8 m in 48 d": {
+  "found": 0.91,
+  "n": 11,
+  "median_lead_d": 6.6
+ },
+ "0.4 m in 90 d": {
+  "found": 0.0,
+  "n": 11,
+  "median_lead_d": null
+ },
+ "1 m in 90 d": {
+  "found": 0.0,
+  "n": 11,
+  "median_lead_d": null
+ },
+ "2 m in 90 d": {
+  "found": 0.0,
+  "n": 11,
+  "median_lead_d": null
+ },
+ "4 m in 90 d": {
+  "found": 0.18,
+  "n": 11,
+  "median_lead_d": 2.3
+ },
+ "8 m in 90 d": {
+  "found": 0.91,
+  "n": 11,
+  "median_lead_d": 4.1
+ }
+}
