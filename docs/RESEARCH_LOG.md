@@ -437,7 +437,8 @@ What we do about it:
 - **The two positions are not filtered out yet.** The spread of a pair separates them well in this summer, but snow
   widens it too, and a limit chosen on these images would be tuned to remove these two alerts. It has to be set on other
   areas and years first (next step 1).
-- Larger error bars do not help. They are already 1.3 to 3 times the observed spread; the error is systematic, not random.
+- Larger error bars do not help. They are already larger than the observed spread of every pair of this summer; the error is
+  systematic, not random.
 
 The cause inside the archive's processing is unknown to us. The slope layer removes patterns shared by a whole scene, so it is
 less exposed, but it has not been tested against this.
@@ -448,6 +449,19 @@ Eight independent AI reviews (code, statistics, paper, documentation, literature
 many smaller things they found that a failing SMS gateway could erase an alert, that an old alert could silence later ones for ever,
 that alerts could overstate the time to the first place, and that the "radar" detection 26 h after the event was an
 optical image. All are fixed and tested (see the changelog).
+
+### What the review found missing in this log and in the first paper draft
+
+- **Rasuwa was mostly not observed.** Of the 24 passes in the last 90 days only 10 could be scored: none on track 85, and none on
+  any track between 25 June and 30 July. At Blatten it was 28 of 39. The other three events were scored at every pass.
+- Loss of match at Rasuwa *does* alarm when 20 alarm passes a year are allowed: 86 days ahead, as do 11 % of distant places.
+- The simulations at the sources were placed in the last weeks before each failure, not one year before as the protocol says.
+  Brienz was never simulated.
+- Slow slip is harder to see than the 24-day figures suggest: 4 m over 90 days is found in 1 of 10 cases at Chamoli, 5 of 7 at Rasuwa, 7 of 11 at
+  Blatten and 7 of 8 at Piz Scerscen.
+- The rule removes each slope's own steady trend, so constant creep is invisible to it by design.
+- Two failures are known to have moved by metres a day (Blatten, the positive control, and Brienz), and both were missed. The simulated
+  limits are therefore best cases.
 
 ## Next steps (current)
 
