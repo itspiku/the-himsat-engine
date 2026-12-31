@@ -33,7 +33,7 @@ from himsat.geo.grid import Tile, reproject_geom, to_lonlat
 from himsat.ingest.loader import load_s1
 from himsat.ingest.stac import Acquisition
 from himsat.pipeline.context import AOIContext
-from himsat.pipeline.s2 import _add_event, _tile_box, _upsert_obs
+from himsat.pipeline.s2 import _add_event, _tile_box, _upsert_obs, barrier_lakes_behind
 from himsat.sites import inventory as inv
 
 log = logging.getLogger(__name__)
@@ -51,7 +51,9 @@ ATTACH_MIN_CONF = 0.7
 LANDSLIDE_MIN_AREA = 250_000.0  # m²
 LANDSLIDE_MIN_CONF = 0.75
 LANDSLIDE_MIN_RELIEF = 300.0
-MAX_SLICE_SHIFT_KM = 5.0  # archive slices further apart than this are a different cut
+# Archive slices further apart than this are a different cut. Over Rasuwa (99 images, 796 pairs) slices of the same cut
+# lie within 0.1 km of each other and different cuts 2 km or more apart, with nothing in between.
+MAX_SLICE_SHIFT_KM = 0.5
 
 
 def find_references(acq: Acquisition, history: list[Acquisition], max_days: int, max_refs: int = 3
@@ -168,6 +170,8 @@ def process_s1(session: Session, ctx: AOIContext, acq: Acquisition, refs: list[A
             ev.attrs = {**ev.attrs, "confirmed_by": partner.id}
             partner.attrs = {**partner.attrs, "confirmed_by": ev.id}
             _attach_change(session, ctx, ev, acq, touched)
+            if ev.confidence >= 0.6:
+                barrier_lakes_behind(session, ctx, ev, acq.datetime, named_places, touched)
             if (r.area_m2 >= LANDSLIDE_MIN_AREA and r.confidence >= LANDSLIDE_MIN_CONF
                     and r.attrs.get("relief_m", 0) >= LANDSLIDE_MIN_RELIEF):
                 _landslide_site(session, ctx, tile, r, ev, acq, named_places, touched)

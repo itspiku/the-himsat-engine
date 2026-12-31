@@ -26,6 +26,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from himsat.alerts.llm import LLMClient
+from himsat.alerts.service import send_due
 from himsat.config import AOIConfig, Settings, get_aoi, get_settings
 from himsat.db.models import PipelineRun, Scene, Site, utcnow
 from himsat.db.session import init_db, session_scope
@@ -39,7 +40,9 @@ from himsat.pipeline.s2 import process_s2
 from himsat.sites import inventory as inv
 
 log = logging.getLogger(__name__)
-SCENE_ATTEMPTS = 3
+SCENE_ATTEMPTS = 3  # within one cycle
+CATCH_UP_DAYS = 45  # live monitoring returns to scenes that failed or were published late, up to this age
+MAX_FAILURES = 5  # cycles in which a scene may fail before it is given up
 
 
 @dataclass
@@ -144,6 +147,26 @@ def run_insar(ctx: AOIContext, db_url: str | None, start: datetime, end: datetim
     return {"pairs": len(pairs), "submitted": submitted, "products": len(products), "ingested": ingested}
 
 
+def _to_catch_up(session: Session, cfg: AOIConfig, acqs: list[Acquisition], since: datetime) -> set[tuple[str, str]]:
+    """Scenes older than the newest processed one that still have to be processed.
+
+    A scene can fail (network), or appear in the archive after a newer one of another sensor was processed. Scenes
+    from before monitoring began only serve as references and are left alone.
+    """
+    rows = {(s.sensor, s.key): s for s in session.scalars(select(Scene).where(Scene.aoi_id == cfg.id))}
+    began = min((s.acquired_at for s in rows.values() if s.status in ("processed", "skipped")), default=None)
+    if began is None:
+        return set()
+    out = set()
+    for a in acqs:
+        row = rows.get((a.sensor, a.key))
+        if a.datetime < max(since, began) or row is None or row.status not in ("pending", "failed"):
+            continue
+        if (row.stats or {}).get("failures", 0) < MAX_FAILURES:
+            out.add((a.sensor, a.key))
+    return out
+
+
 def _register(session: Session, cfg: AOIConfig, acqs: list[Acquisition]) -> None:
     have = {(s.sensor, s.key) for s in session.scalars(select(Scene).where(Scene.aoi_id == cfg.id))}
     for a in acqs:
@@ -156,6 +179,21 @@ def _register(session: Session, cfg: AOIConfig, acqs: list[Acquisition]) -> None
 
 def run_cycle(aoi_id: str, opts: CycleOptions | None = None, db_url: str | None = None,
               settings: Settings | None = None) -> CycleResult:
+    """One monitoring cycle. A cycle that breaks off is recorded as failed, never left as "running"."""
+    res = CycleResult()
+    try:
+        return _run_cycle(aoi_id, opts, db_url, settings, res)
+    except Exception as e:
+        if res.run_id is not None:
+            with session_scope(db_url) as session:
+                run = session.get(PipelineRun, res.run_id)
+                if run is not None:
+                    run.finished_at, run.status, run.error = utcnow(), "failed", f"{type(e).__name__}: {e}"[:2000]
+        raise
+
+
+def _run_cycle(aoi_id: str, opts: CycleOptions | None, db_url: str | None, settings: Settings | None,
+               res: CycleResult) -> CycleResult:
     opts = opts or CycleOptions()
     settings = settings or get_settings()
     cfg = get_aoi(aoi_id, settings)
@@ -164,7 +202,6 @@ def run_cycle(aoi_id: str, opts: CycleOptions | None = None, db_url: str | None 
     segmenter = get_segmenter(settings)
     llm = LLMClient.from_settings(settings)
     assessor = Assessor(ctx, settings, llm, dispatch=opts.dispatch and not opts.replay)
-    res = CycleResult()
     say = opts.progress or (lambda m: log.info(m))
 
     with session_scope(db_url) as session:
@@ -190,7 +227,9 @@ def run_cycle(aoi_id: str, opts: CycleOptions | None = None, db_url: str | None 
         start = last - timedelta(days=1) if last else end - timedelta(days=settings.lookback_days)
     else:
         start = opts.start
-    search_start = start - timedelta(days=cfg.s1_max_pair_days + 1)
+    live = opts.start is None and not opts.replay
+    catch_up_since = min(start, end - timedelta(days=CATCH_UP_DAYS)) if live else start
+    search_start = catch_up_since - timedelta(days=cfg.s1_max_pair_days + 1)
     say(f"searching {search_start:%Y-%m-%d} … {end:%Y-%m-%d}")
     acqs: list[Acquisition] = []
     if "S2" in opts.sensors:
@@ -206,11 +245,19 @@ def run_cycle(aoi_id: str, opts: CycleOptions | None = None, db_url: str | None 
     with session_scope(db_url) as session:
         done = {(s.sensor, s.key) for s in session.scalars(
             select(Scene).where(Scene.aoi_id == cfg.id, Scene.status.in_(("processed", "skipped"))))}
-    todo = [a for a in acqs if a.datetime >= start and (a.sensor, a.key) not in done]
+        late = _to_catch_up(session, cfg, acqs, catch_up_since) if live else set()
+        given_up = {(s.sensor, s.key) for s in session.scalars(
+            select(Scene).where(Scene.aoi_id == cfg.id, Scene.status == "failed"))
+            if live and (s.stats or {}).get("failures", 0) >= MAX_FAILURES}
+    todo = [a for a in acqs if (a.sensor, a.key) not in done | given_up
+            and (a.datetime >= start or (a.sensor, a.key) in late)]
+    if late:
+        say(f"catching up on {len(late)} earlier scene(s) that failed or were published late")
     say(f"{len(todo)} acquisitions to process ({sum(a.sensor == 'S1' for a in todo)} S1, "
         f"{sum(a.sensor == 'S2' for a in todo)} S2)")
 
     def process_one(acq: Acquisition) -> dict:
+        ctx.discard_composites()  # left over from a failed attempt
         with session_scope(db_url) as session:
             touched: set[int] = set()
             if acq.sensor == "S2":
@@ -226,22 +273,34 @@ def run_cycle(aoi_id: str, opts: CycleOptions | None = None, db_url: str | None 
             now = acq.datetime + opts.data_latency if opts.replay else utcnow()
             for sid in sorted(touched):
                 site = session.get(Site, sid)
-                _, alert = assessor.assess(session, site, as_of=acq.datetime, now=now)
+                as_of = acq.datetime
+                if live and site.latest_assessed_at is not None:
+                    as_of = max(as_of, site.latest_assessed_at)  # a late scene adds to what is known today
+                _, alert = assessor.assess(session, site, as_of=as_of, now=now)
                 if alert is not None:
-                    res.alerts.append(alert.id)
+                    created.append(alert.id)
+        ctx.commit_composites()  # only now is the scene part of the record
         return stats
+
+    def send() -> None:
+        if not opts.replay and opts.dispatch:
+            send_due(db_url, settings)
 
     for i, acq in enumerate(todo, 1):
         t0 = datetime.now(UTC)
         try:
             for attempt in range(1, SCENE_ATTEMPTS + 1):
+                created: list[int] = []
                 try:
                     stats = process_one(acq)
+                    res.alerts += created
                     break
                 except (RasterioIOError, OSError) as e:  # transient remote-read failure: retry the scene
                     if attempt == SCENE_ATTEMPTS:
                         raise
                     log.warning("scene %s attempt %d failed (%s); retrying", acq.key, attempt, e)
+            if created:
+                send()
             if stats.get("tiles"):
                 res.scenes_processed += 1
             else:
@@ -254,7 +313,10 @@ def run_cycle(aoi_id: str, opts: CycleOptions | None = None, db_url: str | None 
                 sc = session.scalars(select(Scene).where(Scene.aoi_id == cfg.id, Scene.sensor == acq.sensor,
                                                          Scene.key == acq.key)).first()
                 if sc:
-                    sc.status, sc.stats = "failed", {"error": str(e)[:500]}
+                    failures = int((sc.stats or {}).get("failures", 0)) + 1
+                    sc.status, sc.stats = "failed", {"error": str(e)[:500], "failures": failures}
+                    if failures >= MAX_FAILURES:
+                        log.error("scene %s failed in %d cycles and is given up", acq.key, failures)
 
     if settings.insar_enabled and "INSAR" in opts.sensors:
         try:
@@ -277,9 +339,13 @@ def run_cycle(aoi_id: str, opts: CycleOptions | None = None, db_url: str | None 
     with session_scope(db_url) as session:
         run = session.get(PipelineRun, res.run_id)
         run.finished_at = utcnow()
-        run.status = "ok" if res.scenes_failed == 0 else "partial"
+        nothing_worked = res.scenes_failed > 0 and res.scenes_processed == 0
+        run.status = "failed" if nothing_worked else "partial" if res.scenes_failed else "ok"
+        if nothing_worked:
+            run.error = f"{res.scenes_failed} scenes failed and none was processed"
         res.stats = {**res.stats, "processed": res.scenes_processed, "skipped": res.scenes_skipped,
                      "failed": res.scenes_failed, "alerts": len(res.alerts), "start": start.isoformat(),
                      "end": end.isoformat()}
         run.stats = res.stats
+    send()  # also repeats deliveries that failed earlier
     return res

@@ -47,6 +47,7 @@ class AOIContext:
         self.routing_grid = Grid.from_lonlat_bbox(cfg.routing_bbox, 30.0, epsg=self.grid.epsg)
         self.products = (products_dir or self.settings.products_dir) / cfg.id
         self._static: dict[tuple[int, int], TileStatic] = {}
+        self._new_composites: list[tuple[Path, Path]] = []
 
     # -- inventories -----------------------------------------------------------------------
     @cached_property
@@ -112,7 +113,21 @@ class AOIContext:
         p.parent.mkdir(parents=True, exist_ok=True)
         tmp = p.with_suffix(".tmp.npz")
         np.savez(tmp, **comp)  # uncompressed: rewritten after every clear scene, so speed matters more than size
-        tmp.replace(p)
+        self._new_composites.append((tmp, p))
+
+    def commit_composites(self) -> None:
+        """Put the composites of a scene in place, once its results are safely in the database.
+
+        Written earlier, a scene that fails and is tried again would be compared with itself and show no change.
+        """
+        for tmp, p in self._new_composites:
+            tmp.replace(p)
+        self._new_composites = []
+
+    def discard_composites(self) -> None:
+        for tmp, _ in self._new_composites:
+            tmp.unlink(missing_ok=True)
+        self._new_composites = []
 
     # -- velocity fields ---------------------------------------------------------------------
     def velocity_dir(self, tile: Tile) -> Path:

@@ -155,7 +155,8 @@ def test_monitoring_cycle_end_to_end(synthetic):
         alerts = s.scalars(select(Alert).where(Alert.site_id == lake.id)).all()
         assert alerts and alerts[0].level in ("medium", "high")
         assert "टेस्टगाउँ" in alerts[0].body_ne and "Testgaun" in alerts[0].body_en
-        assert alerts[0].status == "pending_review"  # hindcast: never dispatched
+        # hindcast: never dispatched; a newer alert replaces an unreviewed one
+        assert [x.status for x in alerts] == ["suppressed"] * (len(alerts) - 1) + ["pending_review"]
 
 
 def test_velocity_never_pairs_two_satellites_or_two_slice_cuts():
@@ -185,7 +186,206 @@ def test_velocity_never_pairs_two_satellites_or_two_slice_cuts():
                    for k in range(slices) for y in [lat + 1.5 * k]]
         return a
 
-    assert same_geometry(cut(0, 28.0), cut(12, 28.02))
+    assert same_geometry(cut(0, 28.0), cut(12, 28.0009))  # 0.1 km: the same cut
+    assert not same_geometry(cut(0, 28.0), cut(12, 28.0225))  # 2.5 km, as on 1 May 2025: metres of false motion
     assert not same_geometry(cut(0, 28.0), cut(12, 28.15))  # 17 km, as at Lhende on 5 May 2026
     assert same_geometry(cut(0, 28.0), cut(12, 29.5, slices=1))  # one of the two slices is missing
     assert not same_geometry(cut(0, 28.0), cut(12, 28.0, "S1D"))
+
+
+def _live_run(monkeypatch, aoi, settings, now_day, **kw):
+    import himsat.alerts.service as svc
+    import himsat.pipeline.monitor as mon
+
+    now = T0 + timedelta(days=now_day)
+    monkeypatch.setattr(mon, "utcnow", lambda: now)
+    monkeypatch.setattr(svc, "utcnow", lambda: now)
+    return mon.run_cycle(aoi.id, mon.CycleOptions(**kw), db_url=settings.database_url, settings=settings)
+
+
+def _statuses(settings):
+    from himsat.db.models import Scene
+    from himsat.db.session import session_scope
+
+    with session_scope(settings.database_url) as s:
+        return {r.key: (r.status, (r.stats or {}).get("failures")) for r in s.scalars(select(Scene))}
+
+
+def test_live_monitoring_returns_to_failed_and_late_scenes(synthetic, monkeypatch):
+    import himsat.pipeline.s2 as s2mod
+
+    aoi, settings = synthetic
+    late = _acq("S1", T0 + timedelta(days=26, hours=1), 19).key
+    failed = _acq("S2", T0 + timedelta(days=30), 19).key
+    monkeypatch.setattr(FakeCatalog, "hidden", {late}, raising=False)
+    real = FakeCatalog.search_s1
+    monkeypatch.setattr(FakeCatalog, "search_s1", lambda self, *a, **k: [
+        i for i in real(self, *a, **k) if f"S1_S1A_{i.datetime:%Y%m%dT%H%M}_R019" not in FakeCatalog.hidden])
+    broken = {failed}
+
+    def flaky(acq, *a, **k):
+        if acq.key in broken:
+            raise OSError("connection reset")
+        return _s2(acq, *a, **k)
+
+    monkeypatch.setattr(s2mod, "load_s2", flaky)
+    res = _live_run(monkeypatch, aoi, settings, 36, start=T0 - timedelta(days=1))
+    assert res.scenes_failed == 1 and _statuses(settings)[failed] == ("failed", 1)
+    assert late not in _statuses(settings)  # not published yet
+
+    _live_run(monkeypatch, aoi, settings, 37)
+    assert _statuses(settings)[failed] == ("failed", 2)  # tried again although newer scenes were processed
+    broken.clear()
+    FakeCatalog.hidden.clear()
+    _live_run(monkeypatch, aoi, settings, 39)
+    done = _statuses(settings)
+    assert done[failed][0] == "processed" and done[late][0] == "processed"
+    assert all(v[0] == "processed" for v in done.values())
+
+
+def test_a_cycle_in_which_nothing_works_is_recorded_as_failed(synthetic, monkeypatch):
+    import himsat.pipeline.monitor as mon
+    import himsat.pipeline.s1 as s1mod
+    import himsat.pipeline.s2 as s2mod
+    from himsat.db.models import PipelineRun
+    from himsat.db.session import session_scope
+
+    aoi, settings = synthetic
+
+    def down(*a, **k):
+        raise OSError("no network")
+
+    monkeypatch.setattr(s1mod, "load_s1", down)
+    monkeypatch.setattr(s2mod, "load_s2", down)
+    _live_run(monkeypatch, aoi, settings, 6, start=T0 - timedelta(days=1))
+    monkeypatch.setattr(FakeCatalog, "search_s2", down)
+    monkeypatch.setattr(mon, "MAX_FAILURES", 5)
+    with pytest.raises(OSError):
+        _live_run(monkeypatch, aoi, settings, 7)
+    with session_scope(settings.database_url) as s:
+        runs = s.scalars(select(PipelineRun).order_by(PipelineRun.id)).all()
+        assert [r.status for r in runs] == ["failed", "failed"] and "no network" in runs[1].error
+
+
+def test_a_dead_sms_gateway_does_not_lose_the_alert(synthetic, monkeypatch):
+    import httpx
+    import respx
+
+    from himsat.alerts.service import send_due
+    from himsat.db.models import AOI, Delivery, Subscriber
+    from himsat.db.session import init_db, session_scope
+
+    aoi, settings = synthetic
+    settings = settings.model_copy(update={
+        "dispatch_enabled": True, "auto_dispatch_levels": ["high", "medium"], "sms_provider": "sparrow",
+        "sparrow_token": "t", "sparrow_from": "f", "sparrow_url": "https://sms.example.org/"})
+    init_db(settings.database_url)
+    with session_scope(settings.database_url) as s:
+        s.add(AOI(id=aoi.id, name="x"))
+        s.add_all([Subscriber(name="A", channels=["sms"], phone="1", min_level="medium"),
+                   Subscriber(name="B", channels=["webhook"], webhook_url="https://hook.example.org/", min_level="medium")])
+    _live_run(monkeypatch, aoi, settings, 6, start=T0 - timedelta(days=1), dispatch=False)
+    with respx.mock:
+        hook = respx.post("https://hook.example.org/").mock(return_value=httpx.Response(200))
+        respx.post("https://sms.example.org/").mock(side_effect=httpx.ReadTimeout("slow"))
+        res = _live_run(monkeypatch, aoi, settings, 35.2)
+        assert res.scenes_failed == 0 and res.alerts
+    sent = hook.call_count
+    assert sent >= 1
+    with session_scope(settings.database_url) as s:
+        assert {d.channel: d.status for d in s.scalars(select(Delivery))} == {"sms": "failed", "webhook": "sent"}
+        assert s.scalars(select(Alert).where(Alert.status == "dispatched")).first() is not None
+    with respx.mock:
+        sms = respx.post("https://sms.example.org/").mock(return_value=httpx.Response(200))
+        send_due(settings.database_url, settings, now=T0 + timedelta(days=35.5))  # the gateway is back
+        assert sms.call_count >= 1  # and nobody gets the webhook twice (respx would fail on it)
+    with session_scope(settings.database_url) as s:
+        assert {d.status for d in s.scalars(select(Delivery))} == {"sent"}
+
+
+def test_exposure_is_computed_once_the_places_are_known(synthetic, monkeypatch):
+    import himsat.sites.inventory as invmod
+    from himsat.db.session import session_scope
+
+    aoi, settings = synthetic
+    known = invmod.fetch_assets
+
+    def offline(*a, **k):
+        raise OSError("OpenStreetMap is down")
+
+    monkeypatch.setattr(invmod, "fetch_assets", offline)
+    _live_run(monkeypatch, aoi, settings, 6, start=T0 - timedelta(days=1), dispatch=False)
+    with session_scope(settings.database_url) as s:
+        assert s.scalars(select(SiteExposure)).first() is None
+    monkeypatch.setattr(invmod, "fetch_assets", known)
+    _live_run(monkeypatch, aoi, settings, 36, dispatch=False)
+    with session_scope(settings.database_url) as s:
+        lake = s.scalars(select(Site).where(Site.kind == "glacial_lake")).one()
+        assert len(s.scalars(select(SiteExposure).where(SiteExposure.site_id == lake.id)).all()) == 3
+
+
+def test_a_pond_beside_a_lake_does_not_replace_it(session):
+    from types import SimpleNamespace
+
+    from shapely.geometry import Point
+
+    from himsat.db.models import AOI
+    from himsat.detect.lakes import LakeDetection
+    from himsat.pipeline.s2 import _one_per_site
+    from himsat.sites.inventory import create_site
+
+    aoi = AOIConfig(id="a", name="A", bbox=BBOX, code_prefix="A")
+    session.add(AOI(id="a", name="A"))
+    lake = Point(85.53, 28.33).buffer(0.004)
+    site = create_site(session, aoi, kind="glacial_lake", geom_lonlat=lake, source="t", attrs={}, elevation_m=4500)
+
+    def det(geom, area):
+        return LakeDetection(geom, geom, area, geom.centroid.x, geom.centroid.y, 4500, 1.0, 0.9, 1.0, 100.0, 30.0)
+
+    ctx = SimpleNamespace(cfg=aoi)
+    pond = det(Point(85.5345, 28.33).buffer(0.0003), 6_000)
+    west, east = det(lake.intersection(box(85.5, 28.3, 85.5299, 28.4)), 300_000), det(
+        lake.intersection(box(85.5301, 28.3, 85.56, 28.4)), 290_000)
+    out = _one_per_site(session, ctx, [west, east, pond])
+    assert sorted(x.area_m2 for x in out) == [6_000, 590_000]  # ice had cut the lake in two
+    assert next(x for x in out if x.area_m2 == 6_000).attrs["not_site"] == site.id
+
+
+def test_a_dammed_river_is_found_when_radar_confirms_the_slide_later(session):
+    from types import SimpleNamespace
+
+    from shapely.geometry import Point
+
+    from himsat.db.models import AOI, ChangeEvent
+    from himsat.detect.lakes import LakeDetection
+    from himsat.pipeline.s2 import _record_lake, barrier_lakes_behind
+
+    aoi = AOIConfig(id="a", name="A", bbox=BBOX, code_prefix="A")
+    session.add(AOI(id="a", name="A"))
+    geom = Point(85.53, 28.31).buffer(0.002)
+    lk = LakeDetection(geom, geom, 90_000, 85.53, 28.31, 1800, 1.0, 0.9, 1.0, 9000.0, 30.0, attrs={"was_dry_land": True})
+    ctx = SimpleNamespace(cfg=aoi)
+    assert _record_lake(session, ctx, lk, _acq("S2", T0, 19), "t", False, []) is None  # no landslide known yet
+    slide = ChangeEvent(aoi_id="a", kind="mass_movement", sensor="S1", detected_at=T0 + timedelta(days=3), lon=85.535,
+                        lat=28.312, area_m2=4e5, confidence=0.9, attrs={})
+    session.add(slide)
+    session.flush()
+    touched = set()
+    assert barrier_lakes_behind(session, ctx, slide, slide.detected_at, [], touched) == 1
+    site = session.scalars(select(Site).where(Site.kind == "barrier_lake")).one()
+    assert touched == {site.id} and site.attrs["barrier"] and site.first_seen == T0
+    assert barrier_lakes_behind(session, ctx, slide, slide.detected_at, [], touched) == 0  # once only
+
+
+def test_composites_are_kept_only_for_scenes_that_succeed(tmp_path):
+    from himsat.pipeline.context import AOIContext
+
+    ctx = AOIContext(AOIConfig(id="a", name="A", bbox=BBOX, tile_size_px=1024), Settings(data_dir=tmp_path), object())
+    tile = ctx.tiles[0]
+    ctx.save_composite(tile, {"day": np.zeros(tile.grid.shape, "int32")})
+    assert ctx.load_composite(tile) is None  # the scene is not in the database yet
+    ctx.discard_composites()
+    assert not list(tmp_path.rglob("*.npz"))
+    ctx.save_composite(tile, {"day": np.ones(tile.grid.shape, "int32")})
+    ctx.commit_composites()
+    assert ctx.load_composite(tile)["day"].max() == 1

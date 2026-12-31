@@ -130,9 +130,10 @@ def test_barrier_lake_requires_previously_dry_ground():
     lake[10:30, 10:30] = True
     comp = {"day": np.full((50, 50), 4000, "int32"),
             "B03": np.full((50, 50), 0.10, "float16"), "B08": np.full((50, 50), 0.25, "float16")}
-    assert _was_dry_land(comp, lake)  # vegetated valley floor before → a new lake
+    assert _was_dry_land(comp, lake, 4001)  # vegetated valley floor before → a new lake
+    assert not _was_dry_land(comp, lake, 4000)  # the composite already holds this image or a newer one
     comp["B08"][lake] = 0.02  # it was already water → an existing pond, not a barrier lake
-    assert not _was_dry_land(comp, lake)
+    assert not _was_dry_land(comp, lake, 4001)
     comp["day"][lake] = -1
-    assert not _was_dry_land(comp, lake)  # never observed → unknown, not assumed new
-    assert not _was_dry_land(None, lake)
+    assert not _was_dry_land(comp, lake, 4001)  # never observed → unknown, not assumed new
+    assert not _was_dry_land(None, lake, 4001)

@@ -162,7 +162,7 @@ class ChangeEvent(GeomMixin, Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     aoi_id: Mapped[str] = mapped_column(ForeignKey("aois.id"))
-    kind: Mapped[str] = mapped_column(String(32))  # mass_movement | vegetation_loss | cropland_change | river_blockage
+    kind: Mapped[str] = mapped_column(String(32))  # mass_movement | vegetation_loss | cropland_change | velocity_hotspot | new_water
     sensor: Mapped[str] = mapped_column(String(8))
     detected_at: Mapped[datetime] = mapped_column()
     pre_at: Mapped[datetime | None] = mapped_column(nullable=True)

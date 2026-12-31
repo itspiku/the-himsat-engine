@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from dataclasses import replace
 from datetime import datetime
 
 import numpy as np
@@ -15,7 +16,7 @@ from himsat.detect import indices as ix
 from himsat.detect.change import detect_vegetation_loss, new_fractures
 from himsat.detect.lakes import LakeDetection, extract_lakes
 from himsat.detect.segmentation import INVALID, SNOW_ICE, Segmenter, TerrainContext
-from himsat.geo.geometry import rasterize, set_geom
+from himsat.geo.geometry import from_geojson, rasterize, set_geom
 from himsat.geo.grid import Tile, to_lonlat
 from himsat.ingest.dem import cast_shadow, hillshade, upsample
 from himsat.ingest.loader import S2_DEFAULT_BANDS, load_s2
@@ -76,7 +77,7 @@ def _process_s2_tile(session: Session, ctx: AOIContext, acq: Acquisition, segmen
                           min_elevation_m=0.0, tile=tile, turbidity=turb, ice_mask=ice)
     inv_dist = (ndimage.distance_transform_edt(~st.glacier) * tile.grid.res) if st.glacier.any() else None
     comp_before = None
-    for lk in lakes:
+    for lk in _one_per_site(session, ctx, lakes):
         # below the glacial-lake elevation only lakes close to *inventoried* glaciers count
         # (seasonal snow would otherwise make every valley pond "glacial")
         near_inv = False
@@ -88,7 +89,8 @@ def _process_s2_tile(session: Session, ctx: AOIContext, acq: Acquisition, segmen
             if comp_before is None:
                 comp_before = ctx.load_composite(tile, COMPOSITE_BANDS) or {}
             lake_px = rasterize([lk.geom_lonlat], tile.grid)
-            lk.attrs["was_dry_land"] = _was_dry_land(comp_before or None, lake_px)
+            lk.attrs["was_dry_land"] = (_was_dry_land(comp_before or None, lake_px, days_since_epoch(acq.datetime))
+                                        or _recent_new_water(session, ctx, lk, acq.datetime))
         site = _record_lake(session, ctx, lk, acq, seg.method, glacial, named_places)
         if site is not None:
             touched.add(site.id)
@@ -99,15 +101,66 @@ def _process_s2_tile(session: Session, ctx: AOIContext, acq: Acquisition, segmen
     _update_composite(ctx, tile, acq.datetime, scene.bands, valid)
 
 
+def _one_per_site(session: Session, ctx: AOIContext, lakes: list[LakeDetection]) -> list[LakeDetection]:
+    """Join the parts of a known lake that ice or shadow cut apart, and keep its neighbours out of its record.
+
+    Matching allows ~40 m of slack, so a pond next to a lake also matches the lake. Taken one by one, the last
+    detection would overwrite the lake's area.
+    """
+    from shapely.ops import unary_union
+
+    parts: dict[int, list[LakeDetection]] = {}
+    sites: dict[int, Site] = {}
+    out = []
+    for lk in lakes:
+        site = inv.match_site(session, ctx.cfg.id, lk.geom_lonlat, ("glacial_lake", "barrier_lake"))
+        if site is None:
+            out.append(lk)
+        else:
+            parts.setdefault(site.id, []).append(lk)
+            sites[site.id] = site
+    for sid, ps in parts.items():
+        if len(ps) == 1:
+            out += ps
+            continue
+        outline = from_geojson(sites[sid].geom)
+        inside = [p for p in ps if outline is not None and p.geom_lonlat.intersection(outline).area
+                  >= 0.5 * p.geom_lonlat.area]
+        main = max(inside or ps, key=lambda p: p.area_m2)
+        inside = inside or [main]
+        for p in ps:
+            if all(p is not q for q in inside):
+                p.attrs["not_site"] = sid  # a neighbour: it may become a site of its own
+                out.append(p)
+        if len(inside) > 1:
+            total = sum(p.area_m2 for p in inside)
+            turb = [(p.turbidity, p.area_m2) for p in inside if p.turbidity is not None]
+            dist = [p.glacier_distance_m for p in inside if p.glacier_distance_m is not None]
+            walls = [p.max_surrounding_slope_deg for p in inside if p.max_surrounding_slope_deg is not None]
+            main = replace(
+                main, geom_lonlat=unary_union([p.geom_lonlat for p in inside]), area_m2=total,
+                quality=min(p.quality for p in inside),
+                mean_prob=sum(p.mean_prob * p.area_m2 for p in inside) / total,
+                turbidity=sum(t * a for t, a in turb) / sum(a for _, a in turb) if turb else None,
+                glacier_distance_m=min(dist) if dist else main.glacier_distance_m,
+                max_surrounding_slope_deg=max(walls) if walls else main.max_surrounding_slope_deg)
+        out.append(main)
+    return out
+
+
 def _record_lake(session: Session, ctx: AOIContext, lk: LakeDetection, acq: Acquisition, method: str,
                  glacial: bool, named_places: list) -> Site | None:
     site = inv.match_site(session, ctx.cfg.id, lk.geom_lonlat, ("glacial_lake", "barrier_lake"))
+    if site is not None and site.id == lk.attrs.get("not_site"):
+        site = None
     if site is None:
         # only create sites from confident, fully observed detections
         if lk.quality < 0.9 or lk.mean_prob < 0.5:
             return None
         barrier = (lk.attrs.get("was_dry_land", False)
                    and _near_recent_mass_movement(session, ctx, lk, acq.datetime))
+        if lk.attrs.get("was_dry_land") and not barrier:
+            _remember_new_water(session, ctx, lk, acq)  # radar may confirm the landslide only days later
         if not glacial and not barrier:
             return None
         if not barrier and lk.attrs.get("elev_range_m", 0) > MAX_LAKE_ELEV_RANGE_M:
@@ -154,11 +207,64 @@ def _near_recent_mass_movement(session: Session, ctx: AOIContext, lk: LakeDetect
     return any((e.attrs or {}).get("confirmed_by") for e in session.scalars(q))
 
 
-def _was_dry_land(comp: dict | None, lake_mask: np.ndarray) -> bool:
-    """True if the latest clear pre-scene observation showed land (not water) where the lake now is."""
+def _remember_new_water(session: Session, ctx: AOIContext, lk: LakeDetection, acq: Acquisition) -> None:
+    ev = ChangeEvent(aoi_id=ctx.cfg.id, kind="new_water", sensor="S2", detected_at=acq.datetime, lon=lk.lon, lat=lk.lat,
+                     area_m2=lk.area_m2, confidence=lk.mean_prob, scene_key=acq.key,
+                     attrs={"elevation_m": lk.elevation_m, "glacier_distance_m": lk.glacier_distance_m,
+                            "max_surrounding_slope_deg": lk.max_surrounding_slope_deg, "quality": lk.quality,
+                            "turbidity": lk.turbidity})
+    set_geom(ev, lk.geom_lonlat)
+    session.add(ev)
+
+
+def barrier_lakes_behind(session: Session, ctx: AOIContext, slide: ChangeEvent, when: datetime, named_places: list,
+                         touched: set[int], days: int = 45, radius_deg: float = 0.03) -> int:
+    """A landslide has just been confirmed: was new water seen next to it before? Then a river is dammed.
+
+    Waiting for the next clear optical image instead could take weeks in the monsoon.
+    """
+    from datetime import timedelta
+
+    q = select(ChangeEvent).where(ChangeEvent.aoi_id == ctx.cfg.id, ChangeEvent.kind == "new_water",
+                                  ChangeEvent.detected_at >= when - timedelta(days=days), ChangeEvent.detected_at <= when,
+                                  ChangeEvent.lon.between(slide.lon - radius_deg, slide.lon + radius_deg),
+                                  ChangeEvent.lat.between(slide.lat - radius_deg, slide.lat + radius_deg))
+    n = 0
+    for w in session.scalars(q.order_by(ChangeEvent.detected_at.desc())).all():
+        geom = from_geojson(w.geom)
+        if geom is None or inv.match_site(session, ctx.cfg.id, geom, ("glacial_lake", "barrier_lake")) is not None:
+            continue
+        a = w.attrs or {}
+        attrs = {"area_m2": w.area_m2, "glacier_distance_m": a.get("glacier_distance_m"),
+                 "max_surrounding_slope_deg": a.get("max_surrounding_slope_deg"), "barrier": True}
+        site = inv.create_site(session, ctx.cfg, kind="barrier_lake", geom_lonlat=geom,
+                               source="discovered:new-water-behind-landslide", attrs=attrs, elevation_m=a.get("elevation_m"),
+                               first_seen=w.detected_at, named_places=named_places)
+        _upsert_obs(session, site.id, "lake_area", "S2", w.scene_key, w.detected_at,
+                    {"area_m2": round(w.area_m2, 1), "turbidity": a.get("turbidity"), "mean_prob": w.confidence,
+                     "glacier_distance_m": a.get("glacier_distance_m")},
+                    quality=a.get("quality", 0.9), method="new-water", geom=geom)
+        touched.add(site.id)
+        n += 1
+    return n
+
+
+def _recent_new_water(session: Session, ctx: AOIContext, lk: LakeDetection, when: datetime, days: int = 45) -> bool:
+    """Water already seen on former dry land here. By now the composite shows that water, not the land before it."""
+    from datetime import timedelta
+
+    q = select(ChangeEvent).where(ChangeEvent.aoi_id == ctx.cfg.id, ChangeEvent.kind == "new_water",
+                                  ChangeEvent.detected_at >= when - timedelta(days=days), ChangeEvent.detected_at < when,
+                                  ChangeEvent.lon.between(lk.lon - 0.03, lk.lon + 0.03),
+                                  ChangeEvent.lat.between(lk.lat - 0.03, lk.lat + 0.03))
+    return any(from_geojson(e.geom).intersects(lk.geom_lonlat) for e in session.scalars(q) if e.geom)
+
+
+def _was_dry_land(comp: dict | None, lake_mask: np.ndarray, day: int) -> bool:
+    """True if the latest clear observation before ``day`` showed land (not water) where the lake now is."""
     if comp is None or not lake_mask.any():
         return False  # unknown history: never assume a lake is new
-    seen = lake_mask & (comp["day"] >= 0)
+    seen = lake_mask & (comp["day"] >= 0) & (comp["day"] < day)
     if seen.sum() < 0.7 * lake_mask.sum():
         return False
     g, n = comp["B03"][seen].astype("float32"), comp["B08"][seen].astype("float32")
@@ -174,6 +280,7 @@ def _update_composite(ctx: AOIContext, tile: Tile, when: datetime, bands: dict, 
     if comp is None:
         comp = {b: np.full(tile.grid.shape, np.nan, "float16") for b in COMPOSITE_BANDS}
         comp["day"] = np.full(tile.grid.shape, -1, "int32")
+    valid = valid & (comp["day"] <= day)  # a scene processed late never replaces a newer view
     for b in COMPOSITE_BANDS:
         arr = comp[b]
         arr[valid] = bands[b][valid].astype("float16")
