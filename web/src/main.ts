@@ -224,8 +224,10 @@ async function refreshLive(): Promise<void> {
     if (my === view) S.health = "unreachable";
   }
   if (my !== view) return;
-  if (S.selected) $("#banner")?.replaceWith(banner());
-  else if (document.activeElement?.id !== "q") renderLive();
+  document.querySelector("#banner")?.replaceWith(banner());
+  const list = document.querySelector<HTMLElement>("#alertlist");
+  if (list) fillAlerts(list);
+  if (!S.selected && document.activeElement?.id !== "q") renderLive();
 }
 
 /** Says when monitoring last worked. An empty list from a dead system looks exactly like a quiet day. */
@@ -288,7 +290,7 @@ function renderLive(): void {
     <p class="note">${t("lowNote")}</p>
     <section>
       <h2>${t("activeAlerts")}</h2>
-      ${S.alerts.length ? S.alerts.map(alertCard).join("") : `<p class="muted">${t("noAlerts")}</p>`}
+      <div id="alertlist" aria-live="polite"></div>
     </section>
     <section>
       <h2>${t("sites")} <span class="muted">(${num(feats.length)})</span></h2>
@@ -297,6 +299,7 @@ function renderLive(): void {
     </section>
     <details class="about"><summary>${t("about")}</summary><p>${t("aboutText")}</p></details>`;
   $("#banner").replaceWith(banner());
+  fillAlerts($("#alertlist"));
   const list = $("#sitelist");
   const draw = () => {
     const q = S.query.trim().toLowerCase();
@@ -310,8 +313,11 @@ function renderLive(): void {
     S.query = (e.target as HTMLInputElement).value;
     draw();
   });
-  panel.querySelectorAll<HTMLElement>(".alert [data-site]").forEach((e) =>
-    e.addEventListener("click", () => selectSite(e.dataset.site!)));
+}
+
+function fillAlerts(list: HTMLElement): void {
+  list.innerHTML = S.alerts.length ? S.alerts.map(alertCard).join("") : `<p class="muted">${t("noAlerts")}</p>`;
+  list.querySelectorAll<HTMLElement>("[data-site]").forEach((e) => e.addEventListener("click", () => selectSite(e.dataset.site!)));
 }
 
 function siteRow(p: SiteProps): string {
