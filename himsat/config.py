@@ -44,6 +44,7 @@ class Settings(BaseSettings):
     s2_max_scene_cloud: float = 80.0  # skip whole acquisitions cloudier than this (%)
     http_retries: int = 4
     io_workers: int = 8  # concurrent remote raster reads
+    compute_workers: int = 0  # map tiles prepared at the same time (0: a third of the processors, at most 4)
 
     # AI models
     device: str = "auto"  # auto | cpu | cuda

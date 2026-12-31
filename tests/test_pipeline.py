@@ -389,3 +389,33 @@ def test_composites_are_kept_only_for_scenes_that_succeed(tmp_path):
     ctx.save_composite(tile, {"day": np.ones(tile.grid.shape, "int32")})
     ctx.commit_composites()
     assert ctx.load_composite(tile)["day"].max() == 1
+
+
+def test_results_do_not_depend_on_the_number_of_workers(synthetic, tmp_path):
+    """Tiles are prepared in parallel. The database must come out the same, in the same order."""
+    from sqlalchemy import inspect
+
+    from himsat.db.models import Base
+    from himsat.db.session import get_engine, session_scope
+    from himsat.pipeline.monitor import CycleOptions, run_cycle
+
+    aoi, settings = synthetic
+    aoi.tile_size_px, aoi.tile_overlap_px = 320, 64
+    content = []
+    for n in (1, 4):
+        url = f"sqlite:///{(tmp_path / f'w{n}.sqlite').as_posix()}"
+        s_ = settings.model_copy(update={"compute_workers": n, "database_url": url})
+        opts = CycleOptions(start=T0 - timedelta(days=1), end=T0 + timedelta(days=40), hindcast=True, products_dir=tmp_path / f"p{n}")
+        res = run_cycle(aoi.id, opts, db_url=url, settings=s_)
+        assert res.scenes_failed == 0
+        rows = {}
+        with session_scope(url) as s:
+            for m in (x.class_ for x in Base.registry.mappers):
+                skip = {"created_at", "updated_at", "processed_at", "started_at", "finished_at", "uid"}
+                keys = [c.key for c in inspect(m).column_attrs if c.key not in skip]
+                rows[m.__tablename__] = [tuple(repr(getattr(r, k)) for k in keys) for r in s.scalars(select(m))]
+        get_engine(url).dispose()
+        content.append(rows)
+    assert len(content[0]["observations"]) > 8 and content[0]["change_events"] is not None
+    for table in content[0]:
+        assert content[0][table] == content[1][table], table

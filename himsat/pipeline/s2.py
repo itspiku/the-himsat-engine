@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import logging
+from contextlib import nullcontext
 from dataclasses import replace
 from datetime import datetime
+from threading import Lock
 
 import numpy as np
 from scipy import ndimage
@@ -47,35 +49,39 @@ def process_s2(session: Session, ctx: AOIContext, acq: Acquisition, segmenter: S
                named_places: list, touched: set[int]) -> dict:
     bands = S2_DEFAULT_BANDS if "prithvi" in segmenter.name else ("B02", "B03", "B04", "B08", "B11")
     stats = {"tiles": 0, "lakes": 0, "new_sites": 0, "events": 0}
-    from concurrent.futures import ThreadPoolExecutor
+    one_model = nullcontext() if segmenter.name == "spectral" else Lock()  # a network holds the graphics memory once
 
-    def fetch(t):
-        return load_s2(acq, t.grid, bands=bands, catalog=ctx.catalog, min_valid_fraction=0.05)
+    def prepare(tile: Tile):
+        scene = load_s2(acq, tile.grid, bands=bands, catalog=ctx.catalog, min_valid_fraction=0.05)
+        if scene is None:
+            return None
+        terrain = terrain_for(ctx, tile, acq)
+        with one_model:
+            seg = segmenter.segment(scene, terrain)
+        return scene, seg, *_lakes_of(ctx, tile, scene, seg)
 
-    # download the next tile while the current one is being processed (I/O and compute overlap)
-    with ThreadPoolExecutor(max_workers=1) as prefetch:
-        nxt = prefetch.submit(fetch, ctx.tiles[0]) if ctx.tiles else None
-        for i, tile in enumerate(ctx.tiles):
-            scene = nxt.result()
-            nxt = prefetch.submit(fetch, ctx.tiles[i + 1]) if i + 1 < len(ctx.tiles) else None
-            if scene is None:
-                continue
-            _process_s2_tile(session, ctx, acq, segmenter, named_places, touched, tile, scene, stats)
+    for tile, prep in ctx.ahead(prepare, ctx.tiles):
+        if prep is not None:
+            _process_s2_tile(session, ctx, acq, named_places, touched, tile, *prep, stats)
     return stats
 
 
-def _process_s2_tile(session: Session, ctx: AOIContext, acq: Acquisition, segmenter: Segmenter,
-                     named_places: list, touched: set[int], tile: Tile, scene, stats: dict) -> None:
-    stats["tiles"] += 1
+def _lakes_of(ctx: AOIContext, tile: Tile, scene, seg) -> tuple[list[LakeDetection], np.ndarray | None]:
+    """Lakes of one tile, and the distance of every pixel to the nearest inventoried glacier."""
     st = ctx.tile_static(tile)
-    terrain = terrain_for(ctx, tile, acq)
-    seg = segmenter.segment(scene, terrain)
-    valid = seg.classes != INVALID
     turb = ix.turbidity_index(scene.bands)
     ice = st.glacier | (seg.classes == SNOW_ICE)
     lakes = extract_lakes(seg, tile.grid, st.dem, st.slope, min_area_m2=ctx.cfg.min_lake_area_m2,
                           min_elevation_m=0.0, tile=tile, turbidity=turb, ice_mask=ice)
     inv_dist = (ndimage.distance_transform_edt(~st.glacier) * tile.grid.res) if st.glacier.any() else None
+    return lakes, inv_dist
+
+
+def _process_s2_tile(session: Session, ctx: AOIContext, acq: Acquisition, named_places: list, touched: set[int], tile: Tile,
+                     scene, seg, lakes: list[LakeDetection], inv_dist: np.ndarray | None, stats: dict) -> None:
+    stats["tiles"] += 1
+    st = ctx.tile_static(tile)
+    valid = seg.classes != INVALID
     comp_before = None
     for lk in _one_per_site(session, ctx, lakes):
         # below the glacial-lake elevation only lakes close to *inventoried* glaciers count

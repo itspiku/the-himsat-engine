@@ -9,6 +9,8 @@
 from __future__ import annotations
 
 import logging
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 import numpy as np
@@ -23,6 +25,7 @@ from himsat.detect.cells import anomaly, cell_polygon, cell_stats, neighbours, w
 from himsat.detect.change import detect_sar_changes
 from himsat.detect.lakes import sar_water_area
 from himsat.detect.velocity import (
+    VelocityField,
     _nan_median_filter,
     correct_stable_ground,
     downslope,
@@ -30,7 +33,7 @@ from himsat.detect.velocity import (
     summarize_region,
 )
 from himsat.geo.grid import Tile, reproject_geom, to_lonlat
-from himsat.ingest.loader import load_s1
+from himsat.ingest.loader import S1Scene, load_s1
 from himsat.ingest.stac import Acquisition
 from himsat.pipeline.context import AOIContext
 from himsat.pipeline.s2 import _add_event, _tile_box, _upsert_obs, barrier_lakes_behind
@@ -100,20 +103,18 @@ def process_s1(session: Session, ctx: AOIContext, acq: Acquisition, refs: list[A
              "events": 0, "lake_obs": 0}
     ref = refs[0] if refs else None
     updated_cells: set[str] = set()
-    for tile in ctx.tiles:
-        st = ctx.tile_static(tile)
-        lake_sites = [s for s in inv.sites_near(session, ctx.cfg.id, _tile_box(tile), ("glacial_lake", "barrier_lake"))
-                      if _in_core(tile, s)]
-        if ref is None and not lake_sites:
-            continue
-        # fetch this pass and its references concurrently (each load parallelises its own items)
-        from concurrent.futures import ThreadPoolExecutor
 
-        with ThreadPoolExecutor(max_workers=1 + len(refs)) as ex:
-            loaded = list(ex.map(lambda a, g=tile.grid: load_s1(a, g, ctx.catalog, with_vh=False), [acq, *refs]))
-        sec, ref_imgs = loaded[0], loaded[1:]
-        if sec is None or np.isfinite(sec.vv_db).mean() < 0.2:
+    def lakes_in(tile: Tile) -> list[Site]:
+        return [s for s in inv.sites_near(session, ctx.cfg.id, _tile_box(tile), ("glacial_lake", "barrier_lake"))
+                if _in_core(tile, s)]
+
+    shortest = next((k for k, rf in enumerate(refs) if same_geometry(rf, acq)), None)
+    tiles = [t for t in ctx.tiles if ref is not None or lakes_in(t)]
+    for tile, prep in ctx.ahead(lambda t: _prepare_tile(ctx, t, acq, refs), tiles):
+        if prep is None:
             continue
+        st, sec = ctx.tile_static(tile), prep.sec
+        lake_sites = lakes_in(tile)
         stats["tiles"] += 1
         # --- lake area under cloud -------------------------------------------------------
         for s in lake_sites:
@@ -132,22 +133,11 @@ def process_s1(session: Session, ctx: AOIContext, acq: Acquisition, refs: list[A
         if ref is None:
             continue
         # --- velocity: every reference on this orbit ---------------------------------------
-        pre = None
-        shortest = next((k for k, rf in enumerate(refs) if same_geometry(rf, acq)), None)
-        for k, (rf, p_img) in enumerate(zip(refs, ref_imgs, strict=True)):
-            if p_img is None:
-                continue
-            if k == 0:
-                pre = p_img
-            if st.watch.any() and same_geometry(rf, acq):
-                _velocity_pair(session, ctx, tile, st, p_img, sec, rf, acq, named_places, touched, stats,
-                               updated_cells, fast_hotspots=(k == shortest))
-        if pre is None:
-            continue
+        for k, (vf, nmad) in prep.fields.items():
+            _velocity_pair(session, ctx, tile, st, vf, nmad, refs[k], acq, named_places, touched, stats,
+                           updated_cells, fast_hotspots=(k == shortest))
         # --- backscatter change (shortest pair only) -----------------------------------------------------------
-        regions = detect_sar_changes(pre.vv_db, sec.vv_db, tile.grid, st.dem, st.slope, thr_db=3.0,
-                                     min_area_m2=EVENT_MIN_AREA, ice=st.glacier)
-        for r in regions:
+        for r in prep.regions:
             cy = (r.mask_bbox[0] + r.mask_bbox[2]) / 2
             cx = (r.mask_bbox[1] + r.mask_bbox[3]) / 2
             if not tile.in_core(cy, cx):
@@ -180,15 +170,42 @@ def process_s1(session: Session, ctx: AOIContext, acq: Acquisition, refs: list[A
     return stats
 
 
-def _velocity_pair(session: Session, ctx: AOIContext, tile: Tile, st, pre, sec, ref: Acquisition,
+@dataclass
+class PreparedTile:
+    """The image work of one tile: no database, no other tile."""
+
+    sec: S1Scene
+    fields: dict[int, tuple[VelocityField, float | None]]  # reference number → motion and its noise (px)
+    regions: list  # backscatter changes against the newest reference
+
+
+def _prepare_tile(ctx: AOIContext, tile: Tile, acq: Acquisition, refs: list[Acquisition]) -> PreparedTile | None:
+    st = ctx.tile_static(tile)
+    # fetch this pass and its references concurrently (each load parallelises its own items)
+    with ThreadPoolExecutor(max_workers=1 + len(refs)) as ex:
+        loaded = list(ex.map(lambda a: load_s1(a, tile.grid, ctx.catalog, with_vh=False), [acq, *refs]))
+    sec, ref_imgs = loaded[0], loaded[1:]
+    if sec is None or np.isfinite(sec.vv_db).mean() < 0.2:
+        return None
+    fields = {}
+    for k, (rf, img) in enumerate(zip(refs, ref_imgs, strict=True)):
+        if img is None or not st.watch.any() or not same_geometry(rf, acq):
+            continue
+        dt = (acq.datetime - rf.datetime).total_seconds() / 86400.0
+        # track the watch zone plus a sample of stable terrain (needed for co-registration correction)
+        vf = offset_tracking(img.vv_db, sec.vv_db, tile.grid, dt, where=st.watch | st.stable_sample, chip=64, step=16,
+                             min_corr=0.1, min_snr=3.0)
+        fields[k] = (vf, correct_stable_ground(vf, st.stable)["stable_nmad_px"])
+    regions = []
+    if ref_imgs and ref_imgs[0] is not None:
+        regions = detect_sar_changes(ref_imgs[0].vv_db, sec.vv_db, tile.grid, st.dem, st.slope, thr_db=3.0,
+                                     min_area_m2=EVENT_MIN_AREA, ice=st.glacier)
+    return PreparedTile(sec, fields, regions)
+
+
+def _velocity_pair(session: Session, ctx: AOIContext, tile: Tile, st, vf: VelocityField, nmad: float | None, ref: Acquisition,
                    acq: Acquisition, named_places: list, touched: set[int], stats: dict, updated_cells: set[str],
                    fast_hotspots: bool) -> None:
-    dt = (acq.datetime - ref.datetime).total_seconds() / 86400.0
-    # track the watch zone plus a sample of stable terrain (needed for co-registration correction)
-    vf = offset_tracking(pre.vv_db, sec.vv_db, tile.grid, dt, where=st.watch | st.stable_sample, chip=64, step=16,
-                         min_corr=0.1, min_snr=3.0)
-    info = correct_stable_ground(vf, st.stable)
-    nmad = info["stable_nmad_px"]
     if nmad is None or nmad >= 1.0 or vf.valid.sum() <= 20:
         log.info("S1 %s/%s tile %s: velocity rejected (stable NMAD %s px)", ref.key, acq.key, tile.index, nmad)
         return

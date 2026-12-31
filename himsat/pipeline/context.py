@@ -4,10 +4,16 @@ from __future__ import annotations
 
 import json
 import logging
+import os
+from collections import deque
+from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import cached_property
 from pathlib import Path
+from threading import RLock
+from typing import Any
 
 import numpy as np
 from scipy import ndimage
@@ -47,7 +53,29 @@ class AOIContext:
         self.routing_grid = Grid.from_lonlat_bbox(cfg.routing_bbox, 30.0, epsg=self.grid.epsg)
         self.products = (products_dir or self.settings.products_dir) / cfg.id
         self._static: dict[tuple[int, int], TileStatic] = {}
+        self._static_lock = RLock()
         self._new_composites: list[tuple[Path, Path]] = []
+
+    def ahead(self, prepare: Callable[[Tile], Any], tiles: list[Tile]) -> Iterator[tuple[Tile, Any]]:
+        """``prepare(tile)`` for every tile, several at a time, handed over in the given order.
+
+        Only work that needs neither the database nor another tile may go in here. Everything that depends on what was
+        found before stays in the caller's loop, so the results do not depend on the number of workers.
+        """
+        n = self.settings.compute_workers or min(4, max(1, (os.cpu_count() or 3) // 3))
+        with ThreadPoolExecutor(n) as ex:
+            queue = deque()
+            rest = iter(tiles)
+            for t in rest:
+                queue.append((t, ex.submit(prepare, t)))
+                if len(queue) >= n:
+                    break
+            while queue:
+                t, job = queue.popleft()
+                yield t, job.result()
+                following = next(rest, None)
+                if following is not None:
+                    queue.append((following, ex.submit(prepare, following)))
 
     # -- inventories -----------------------------------------------------------------------
     @cached_property
@@ -69,6 +97,10 @@ class AOIContext:
 
     # -- static layers ---------------------------------------------------------------------
     def tile_static(self, tile: Tile) -> TileStatic:
+        with self._static_lock:  # tiles are prepared in several threads
+            return self._tile_static(tile)
+
+    def _tile_static(self, tile: Tile) -> TileStatic:
         if tile.index in self._static:
             return self._static[tile.index]
         g = tile.grid
