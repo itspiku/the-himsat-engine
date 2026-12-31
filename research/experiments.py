@@ -234,7 +234,7 @@ def dev(*names: str) -> None:
                   "  ".join(f"{r['rule'][:3]} {r['slip_m']:g}m {r['found']:.2f}/{r['found_7d']:.2f}" for r in de), flush=True)
             if label == "base":
                 print("    ", [r for r in fa if r["rule"] != "network maximum"], flush=True)
-        (C.DATA / name / "dev.json").write_text(json.dumps(out, indent=1))
+        C.save_json(out, f"dev_{name}")
 
 
 def audit(*names: str) -> None:
@@ -243,7 +243,7 @@ def audit(*names: str) -> None:
         for r in rows:
             print(name, json.dumps(r), flush=True)
         (C.ROOT / "research" / "results").mkdir(exist_ok=True)
-        (C.ROOT / "research" / "results" / f"audit_{name}.json").write_text(json.dumps(rows, indent=1))
+        C.save_json(rows, f"audit_{name}")
 
 
 def across(name: str = "lhende") -> None:

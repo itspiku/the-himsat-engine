@@ -389,3 +389,15 @@ have been the first warning.
 Rasuwa: a near miss that must not be read as a precursor. The high scores come about 86 days ahead and are
 gone at the last pass (90 % of places higher). The area had 11 alarm passes in 0.65 years, more than three
 times the budget, and early June is when the snow goes.
+
+### Correction to finding 12: the clue was seasonal, the alarm was not
+
+Plotting three years instead of three months (`paper/figures/blatten.pdf`) shows that the match within 600 m of the Blatten source
+falls every melt season: to 0.57 in 2023, 0.52 in 2024, 0.47 – 0.51 in May 2025. The drop that suggested protocol 2 was
+mostly the season, about two to three weeks early.
+
+The alarm is a different matter. The unit that raised it (0.3 km from the source, 3220 m) went below every earlier
+May – July value on three tracks between 21 and 26 May 2025 (R066 0.65 against at least 0.75; R088 0.61 against 0.70; R139 0.48
+against 0.61). Highest score near the source from April to mid July: 3.5 in 2023, 4.7 in 2024, 15.2 in 2025. It is a
+real surface change of the last week, when large rockfalls from the Kleines Nesthorn onto the glacier were already being watched from
+the ground.
