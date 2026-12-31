@@ -24,6 +24,8 @@ ALERT_MIN_DYNAMIC = 0.15
 
 def ramp(x: float, x0: float, x1: float) -> float:
     """Linear 0→1 between x0 and x1 (works for decreasing ramps where x0 > x1)."""
+    if x != x:  # NaN is missing data, not maximum hazard
+        return 0.0
     if x0 == x1:
         return 1.0 if x >= x1 else 0.0
     t = (x - x0) / (x1 - x0)
@@ -53,6 +55,7 @@ class RiskResult:
     reasons: list[dict] = field(default_factory=list)
     model_version: str = ""
     needs_confirmation: bool = False
+    evidence_current: bool = True  # False: the measurements behind the usual indicators are missing or old
     dynamic: float = 0.0  # hazard from observed *change* only (growth, acceleration, fractures, fresh scars)
 
     @property
@@ -124,5 +127,5 @@ class RiskModel:
             indicators={i.code: {"value": round(i.value, 4), "score": round(i.score, 3), "weight": i.weight}
                         for i in inds},
             reasons=reasons, model_version=self.version, needs_confirmation=needs_conf,
-            dynamic=round(dynamic, 4),
+            dynamic=round(dynamic, 4), evidence_current=bool(features.get("evidence_current", 1.0)),
         )
