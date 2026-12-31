@@ -18,7 +18,14 @@ log = logging.getLogger(__name__)
 
 
 class ChannelError(RuntimeError):
-    pass
+    """The message was not accepted. It can be sent again."""
+
+
+class MaybeSent(ChannelError):
+    """The message was handed over, but no answer came back. Sending it again may repeat it."""
+
+
+NOT_HANDED_OVER = (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout, httpx.UnsupportedProtocol)
 
 
 @dataclass
@@ -46,8 +53,16 @@ class SmsChannel:
     def send(self, to: str, msg: Message) -> str:
         try:
             return self._send(to, msg)
-        except (httpx.HTTPError, ValueError) as e:  # timeouts, refused connections, unreadable answers
-            raise ChannelError(f"SMS: {type(e).__name__}: {e}") from e
+        except httpx.HTTPError as e:
+            raise (ChannelError if isinstance(e, NOT_HANDED_OVER) else MaybeSent)(f"SMS: {type(e).__name__}: {e}") from e
+
+    @staticmethod
+    def _reference(r: httpx.Response, key: str) -> str:
+        """The gateway's reference. An answer we cannot read does not change that it took the message."""
+        try:
+            return str(r.json().get(key, r.status_code))
+        except (ValueError, AttributeError):
+            return str(r.status_code)
 
     def _send(self, to: str, msg: Message) -> str:
         if self.s.sms_provider == "sparrow":
@@ -56,15 +71,14 @@ class SmsChannel:
                                                      "to": to, "text": msg.sms}, timeout=30)
             if r.status_code >= 300:
                 raise ChannelError(f"Sparrow SMS {r.status_code}: {r.text[:200]}")
-            return str(r.json().get("response_code", r.status_code)) if r.headers.get(
-                "content-type", "").startswith("application/json") else str(r.status_code)
+            return self._reference(r, "response_code")
         if self.s.sms_provider == "twilio":
             url = f"https://api.twilio.com/2010-04-01/Accounts/{self.s.twilio_account_sid}/Messages.json"
             r = httpx.post(url, data={"To": to, "From": self.s.twilio_from, "Body": msg.sms},
                            auth=(self.s.twilio_account_sid or "", self.s.twilio_auth_token or ""), timeout=30)
             if r.status_code >= 300:
                 raise ChannelError(f"Twilio {r.status_code}: {r.text[:200]}")
-            return r.json().get("sid", "")
+            return self._reference(r, "sid")
         raise ChannelError("no SMS provider configured")
 
 
@@ -84,15 +98,20 @@ class EmailChannel:
         em["From"] = f"{self.s.alert_sender_name} <{self.s.smtp_from}>"
         em["To"] = to
         em.set_content(msg.text)
+        step = "connecting"
         try:
             with smtplib.SMTP(self.s.smtp_host or "", self.s.smtp_port, timeout=30) as smtp:
                 if self.s.smtp_starttls:
                     smtp.starttls()
                 if self.s.smtp_user:
                     smtp.login(self.s.smtp_user, self.s.smtp_password or "")
+                step = "sending"
                 smtp.send_message(em)
+                step = "sent"
         except (smtplib.SMTPException, OSError) as e:
-            raise ChannelError(f"SMTP: {e}") from e
+            lost = isinstance(e, smtplib.SMTPServerDisconnected) or not isinstance(e, smtplib.SMTPException)
+            if step != "sent":  # an error while saying goodbye does not matter
+                raise (MaybeSent if step == "sending" and lost else ChannelError)(f"SMTP: {e}") from e
         return em.get("Message-ID", "") or "sent"
 
 

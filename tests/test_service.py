@@ -100,7 +100,7 @@ def test_medium_alert_waits_for_review(session):
     alert = process_assessment(session, site, ra, result, llm=None, settings=s, now=T)
     assert alert.status == "pending_review" and not route.called
     stats = approve_alert(session, alert, "duty-officer", s, now=T)
-    assert alert.status == "dispatched" and stats["failed"] == 1  # only the in-area medium subscriber
+    assert alert.status == "approved" and stats["failed"] == 1  # only the in-area medium subscriber
     d = session.query(Delivery).one()
     assert d.status == "failed" and "500" in d.last_error
 

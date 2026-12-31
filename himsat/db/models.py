@@ -266,7 +266,8 @@ class Alert(Base):
     expires_at: Mapped[datetime | None] = mapped_column(nullable=True)
     approved_by: Mapped[str | None] = mapped_column(String(100), nullable=True)
     approved_at: Mapped[datetime | None] = mapped_column(nullable=True)
-    dispatched_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    dispatched_at: Mapped[datetime | None] = mapped_column(nullable=True)  # when it first reached somebody
+    cancelled_at: Mapped[datetime | None] = mapped_column(nullable=True)
     title_en: Mapped[str] = mapped_column(Text, default="")
     body_en: Mapped[str] = mapped_column(Text, default="")
     sms_en: Mapped[str] = mapped_column(Text, default="")
@@ -290,7 +291,7 @@ class Delivery(Base):
     alert_id: Mapped[int] = mapped_column(ForeignKey("alerts.id", ondelete="CASCADE"))
     subscriber_id: Mapped[int] = mapped_column(ForeignKey("subscribers.id", ondelete="CASCADE"))
     channel: Mapped[str] = mapped_column(String(16))
-    status: Mapped[str] = mapped_column(String(16), default="pending")  # pending | sent | failed
+    status: Mapped[str] = mapped_column(String(16), default="pending")  # pending | sending | sent | failed | skipped | unsure | unconfirmed
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     provider_ref: Mapped[str | None] = mapped_column(String(200), nullable=True)

@@ -7,9 +7,16 @@ import pytest
 import respx
 from sqlalchemy import select
 
-from himsat.alerts.channels import ChannelError, Message, SmsChannel
+from himsat.alerts.channels import ChannelError, MaybeSent, Message, SmsChannel
 from himsat.alerts.llm import LLMClient, LLMError
-from himsat.alerts.service import approve_alert, cancel_alert, dispatch_alert, process_assessment, send_due
+from himsat.alerts.service import (
+    approve_alert,
+    cancel_alert,
+    dispatch_alert,
+    process_assessment,
+    redispatch_alert,
+    send_due,
+)
 from himsat.config import Settings
 from himsat.db.models import AOI, Alert, Delivery, RiskAssessment, Site, Subscriber
 from himsat.risk.features import Obs, ice_features
@@ -20,6 +27,7 @@ HOOK = "https://hook.example.org/a"
 S = Settings(_env_file=None, llm_backend="none", auto_dispatch_levels=["high"])
 HIGH = {"velocity_ratio": 5.0, "velocity_trend": 4}
 MEDIUM = {"velocity_ratio": 3.2}
+NOTHING = {"sent": 0, "failed": 0, "skipped": 0, "unsure": 0}
 
 
 @pytest.fixture
@@ -31,10 +39,10 @@ def site(session):
     return x
 
 
-def assess(session, site, feats, day, *, now=None, send=True, current=1.0, kind="slope", dispatch=True):
+def assess(session, site, feats, day, *, now=None, send=True, current=1.0, kind="slope", dispatch=True, confidence=0.8):
     """Assess the site ``day`` days after T, 6 hours after the image; send whatever is approved."""
     at = T + timedelta(days=day)
-    r = RiskModel().assess(kind, {**feats, "evidence_current": current}, 0.9, 0.8)
+    r = RiskModel().assess(kind, {**feats, "evidence_current": current}, 0.9, confidence)
     ra = RiskAssessment(site_id=site.id, assessed_at=at, level=r.level, score=r.score, hazard=r.hazard,
                         exposure=r.exposure, confidence=r.confidence, indicators={"_dynamic": r.dynamic})
     session.add(ra)
@@ -109,6 +117,10 @@ def test_expired_warnings_cannot_be_approved(session, site):
     with pytest.raises(ValueError, match="ran out"):
         approve_alert(session, a, "officer", S, now=T + timedelta(days=30))
     assert a.status == "pending_review"
+    with respx.mock:  # unless the officer has checked the site and says so
+        respx.post(HOOK).mock(return_value=httpx.Response(200))
+        assert approve_alert(session, a, "officer", S, now=T + timedelta(days=30), old_evidence=True)["sent"] == 1
+    assert a.expires_at == T + timedelta(days=33)
 
 
 def test_a_medium_warning_at_a_dangerous_lake_gets_its_all_clear(session, site):
@@ -144,7 +156,7 @@ def test_old_evidence_is_not_sent_as_a_current_warning(session, site):
 
 def test_after_a_cancelled_alert_the_next_one_waits_for_review(session, site):
     a = assess(session, site, HIGH, 0)
-    cancel_alert(session, a, "officer")
+    cancel_alert(session, a, "officer", now=T + timedelta(hours=8))
     session.commit()
     assert assess(session, site, HIGH, 0.5).status == "pending_review"
     assert assess(session, site, {}, 2).kind == "all_clear"  # the cancelled warning had reached people
@@ -159,7 +171,7 @@ def test_retry_repeats_only_failed_deliveries_of_alerts_in_force(session, site, 
     with respx.mock:
         respx.post(HOOK).mock(return_value=httpx.Response(200))
         respx.post("https://hook.example.org/b").mock(side_effect=httpx.ConnectError("down"))
-        assert send_due(db_url, S, now=T + timedelta(hours=7)) == {"sent": 1, "failed": 1, "skipped": 0}
+        assert send_due(db_url, S, now=T + timedelta(hours=7)) == {"sent": 1, "failed": 1, "skipped": 0, "unsure": 0}
     session.add(Subscriber(name="New", language="en", webhook_url="https://hook.example.org/new", channels=["webhook"]))
     session.commit()
     with respx.mock:  # any other request would fail the test
@@ -170,10 +182,10 @@ def test_retry_repeats_only_failed_deliveries_of_alerts_in_force(session, site, 
     d = session.scalars(select(Delivery).where(Delivery.alert_id == a.id)).first()
     d.status = "failed"
     session.commit()
-    assert send_due(db_url, S, now=T + timedelta(days=9)) == {"sent": 0, "failed": 0, "skipped": 0}  # it has run out
+    assert send_due(db_url, S, now=T + timedelta(days=9)) == NOTHING  # it has run out
     cancel_alert(session, session.get(Alert, a.id), "officer")
     session.commit()
-    assert send_due(db_url, S, now=T + timedelta(hours=9)) == {"sent": 0, "failed": 0, "skipped": 0}
+    assert send_due(db_url, S, now=T + timedelta(hours=9)) == NOTHING
 
 
 def _two(session, db_url, site, **kw):
@@ -291,14 +303,190 @@ def test_hindcasts_behave_as_if_high_alerts_had_been_sent(session, site):
     assert session.scalars(select(Delivery)).first() is None
 
 
+# --- found by the second review (31 December 2026) ---------------------------------------------------------------------
+
+
+def test_an_alert_that_reached_nobody_is_not_known_to_people(session, site, db_url):
+    hook = session.scalars(select(Subscriber)).one()
+    hook.channels, hook.phone = ["sms"], "1"  # and no SMS gateway is set up
+    a = assess(session, site, HIGH, 0, dispatch=False)
+    r = approve_alert(session, a, "officer", S, now=T + timedelta(hours=7))
+    assert (r["sent"], r["skipped"], a.status, a.dispatched_at) == (0, 1, "approved", None)
+    assert assess(session, site, HIGH, 1) is None  # approved and on its way: no second one
+    sms = S.model_copy(update={"sms_provider": "sparrow", "sparrow_token": "t", "sparrow_from": "f", "sparrow_url": "https://sms.example.org/"})
+    with respx.mock:  # the gateway is set up a day later
+        respx.post("https://sms.example.org/").mock(return_value=httpx.Response(200))
+        assert send_due(db_url, sms, now=T + timedelta(hours=30))["sent"] == 1
+    session.expire_all()
+    assert a.status == "dispatched" and a.dispatched_at == T + timedelta(hours=30)
+
+
+def test_no_all_clear_for_a_warning_nobody_received(session, site):
+    a = assess(session, site, HIGH, 0, dispatch=False)
+    approve_alert(session, a, "officer", S.model_copy(update={"dispatch_enabled": False}), now=T + timedelta(hours=7))
+    assert a.status == "approved"
+    assert assess(session, site, {}, 1) is None and a.status == "suppressed"
+    assert assess(session, site, HIGH, 2, dispatch=False).kind == "alert"
+
+
+def test_a_high_with_little_confidence_replaces_a_waiting_medium(session, site):
+    medium = assess(session, site, MEDIUM, 0)
+    unsure = assess(session, site, HIGH, 1, confidence=0.25)
+    assert (unsure.level, unsure.facts["needs_confirmation"], unsure.status) == ("medium", True, "pending_review")
+    assert medium.status == "suppressed"
+    assert assess(session, site, MEDIUM, 2) is None  # and is not replaced by a plain MEDIUM
+
+
+def test_less_confidence_does_not_downgrade_a_high_warning(session, site):
+    assert assess(session, site, HIGH, 0).status == "dispatched"
+    assert assess(session, site, HIGH, 1, confidence=0.25) is None
+
+
+def test_a_gateway_that_does_not_answer_gets_the_message_twice_at_most(session, site, db_url):
+    a, s = _two(session, db_url, site)
+    with respx.mock:
+        respx.post(HOOK).mock(return_value=httpx.Response(200))
+        sms = respx.post("https://sms.example.org/").mock(side_effect=httpx.ReadTimeout("slow"))
+        for k in range(12 * 60):
+            send_due(db_url, s, now=T + timedelta(hours=7, minutes=5 * k))
+        assert sms.call_count == 2
+    session.expire_all()
+    assert {d.channel: d.status for d in session.scalars(select(Delivery).where(Delivery.alert_id == a.id))} == {
+        "webhook": "sent", "sms": "unconfirmed"}
+
+
+def test_one_person_who_was_warned_is_enough_for_an_all_clear(session, site, db_url):
+    """The process dies after the first message, then an officer cancels."""
+    from himsat.db.session import session_scope
+
+    session.add_all(Subscriber(name=f"S{k}", language="en", webhook_url=f"https://hook.example.org/{k}", channels=["webhook"],
+                               min_level="medium") for k in range(3))
+    session.commit()
+    a = assess(session, site, HIGH, 0, send=False)
+    calls = []
+
+    def dies(request):
+        calls.append(1)
+        if len(calls) == 2:
+            raise KeyboardInterrupt
+        return httpx.Response(200)
+
+    with respx.mock:
+        respx.post(url__startswith="https://hook.example.org/").mock(side_effect=dies)
+        with pytest.raises(KeyboardInterrupt), session_scope(db_url) as other:
+            dispatch_alert(other, other.get(Alert, a.id), S, now=T + timedelta(hours=7))
+    session.expire_all()
+    assert a.status == "approved" and a.dispatched_at is not None
+    cancel_alert(session, a, "officer")
+    session.commit()
+    assert assess(session, site, {}, 2).kind == "all_clear"
+
+
+def test_an_all_clear_counts_from_its_approval_and_goes_to_those_who_were_warned(session, site, db_url):
+    session.add(Subscriber(name="High only", language="en", webhook_url="https://hook.example.org/high", channels=["webhook"], min_level="high"))
+    session.commit()
+    a = assess(session, site, MEDIUM, 0)
+    with respx.mock:
+        respx.post(HOOK).mock(return_value=httpx.Response(200))
+        approve_alert(session, a, "officer", S, now=T + timedelta(hours=8))
+        clear = assess(session, site, {}, 2)
+        route = respx.post(HOOK).mock(side_effect=httpx.ConnectError("down"))
+        approve_alert(session, clear, "officer", S, now=clear.issued_at + timedelta(hours=47))
+        assert clear.status == "approved" and clear.expires_at == clear.issued_at + timedelta(hours=95)
+        route.mock(side_effect=None, return_value=httpx.Response(200))
+        assert send_due(db_url, S, now=clear.issued_at + timedelta(hours=60))["sent"] == 1  # respx fails on any other address
+
+
+def test_an_all_clear_is_not_repeated_once_the_danger_is_back(session, site, db_url):
+    session.add(Subscriber(name="Other", language="en", webhook_url="https://hook.example.org/b", channels=["webhook"], min_level="medium"))
+    session.commit()
+    a = assess(session, site, HIGH, 0, send=False)
+    with respx.mock:
+        respx.post(HOOK).mock(return_value=httpx.Response(200))
+        b = respx.post("https://hook.example.org/b").mock(return_value=httpx.Response(200))
+        dispatch_alert(session, a, S, now=T + timedelta(hours=7))
+        clear = assess(session, site, {}, 1)
+        b.mock(side_effect=httpx.ConnectError("down"))
+        approve_alert(session, clear, "officer", S, now=T + timedelta(hours=31))
+        assert assess(session, site, HIGH, 1.5, dispatch=False).status == "pending_review"
+        calls = b.call_count
+        send_due(db_url, S, now=T + timedelta(hours=44))
+        assert b.call_count == calls
+
+
+def test_another_try_obeys_the_same_rules(session, site):
+    a = assess(session, site, HIGH, 0)
+    with pytest.raises(ValueError, match="switched off"):
+        redispatch_alert(session, a, S.model_copy(update={"dispatch_enabled": False}), now=T + timedelta(hours=8))
+    with pytest.raises(ValueError, match="ran out"):
+        redispatch_alert(session, a, S, now=T + timedelta(days=100))
+    clear = assess(session, site, {}, 1)
+    with respx.mock:
+        respx.post(HOOK).mock(return_value=httpx.Response(200))
+        approve_alert(session, clear, "officer", S, now=T + timedelta(hours=32))
+    with pytest.raises(ValueError, match="newer"):
+        redispatch_alert(session, a, S, now=T + timedelta(hours=33))
+
+
+def test_the_hold_after_a_cancellation_counts_from_the_cancellation(session, site):
+    a = assess(session, site, HIGH, 0, dispatch=False)
+    cancel_alert(session, a, "officer", now=T + timedelta(days=8.5))
+    session.commit()
+    assert assess(session, site, HIGH, 8.6).status == "pending_review"
+    assert assess(session, site, HIGH, 20).status == "dispatched"
+
+
+def test_a_locked_database_does_not_lose_what_was_sent(session, site, db_url, monkeypatch):
+    from sqlalchemy.exc import OperationalError
+
+    import himsat.alerts.service as service
+
+    monkeypatch.setattr(service.time, "sleep", lambda s: None)
+    a = assess(session, site, HIGH, 0, send=False)
+    real, broken = session.commit, []
+
+    def commit():
+        if route.call_count and len(broken) < 3:  # locked right after the message went out
+            broken.append(1)
+            raise OperationalError("commit", {}, Exception("database is locked"))
+        real()
+
+    with respx.mock:
+        route = respx.post(HOOK).mock(return_value=httpx.Response(200))
+        monkeypatch.setattr(session, "commit", commit)
+        assert dispatch_alert(session, a, S, now=T + timedelta(hours=7))["sent"] == 1
+        monkeypatch.undo()
+        send_due(db_url, S, now=T + timedelta(hours=9))
+        assert route.call_count == 1 and len(broken) == 3
+
+
+def test_reassessing_the_live_database_leaves_alerts_for_the_officer(session, site):
+    at = T
+    r = RiskModel().assess("slope", {**HIGH, "evidence_current": 1.0}, 0.9, 0.8)
+    ra = RiskAssessment(site_id=site.id, assessed_at=at, level=r.level, score=r.score, hazard=r.hazard, exposure=r.exposure,
+                        confidence=r.confidence, indicators={"_dynamic": r.dynamic})
+    session.add(ra)
+    session.flush()
+    off = S.model_copy(update={"dispatch_enabled": False})  # as `himsat reassess <aoi>` calls it
+    a = process_assessment(session, site, ra, r, llm=None, settings=off, now=at + timedelta(hours=6), dispatch=False, simulate=False)
+    assert a.status == "pending_review" and a.dispatched_at is None
+
+
 @respx.mock
 def test_sms_problems_are_channel_errors():
     s = Settings(_env_file=None, sms_provider="sparrow", sparrow_token="t", sparrow_from="f", sparrow_url="https://sms.example.org/")
-    for effect in ({"side_effect": httpx.ReadTimeout("slow")},
-                   {"return_value": httpx.Response(200, text="oops", headers={"content-type": "application/json"})}):
+    def send(**effect):
         respx.post("https://sms.example.org/").mock(**effect)
-        with pytest.raises(ChannelError):
-            SmsChannel(s).send("1", Message("a", "b", "c", {}))
+        return SmsChannel(s).send("1", Message("a", "b", "c", {}))
+
+    for effect, maybe in ((httpx.ReadTimeout("slow"), True), (httpx.ConnectError("down"), False)):
+        with pytest.raises(ChannelError) as e:
+            send(side_effect=effect)
+        assert isinstance(e.value, MaybeSent) == maybe
+    with pytest.raises(ChannelError):
+        send(side_effect=None, return_value=httpx.Response(500))
+    # accepted, whatever the answer looks like
+    assert send(side_effect=None, return_value=httpx.Response(200, text="oops", headers={"content-type": "application/json"})) == "200"
 
 
 @respx.mock
