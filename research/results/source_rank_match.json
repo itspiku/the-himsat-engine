@@ -1,0 +1,42 @@
+{
+ "rasuwa": {
+  "units_near": 23,
+  "places": 3349,
+  "passes": 10,
+  "median_share_of_places_higher": 0.025,
+  "last_pass": 0.899,
+  "highest_in_90_d_share_of_places_higher": 0.011
+ },
+ "chamoli": {
+  "units_near": 34,
+  "places": 3478,
+  "passes": 15,
+  "median_share_of_places_higher": 0.302,
+  "last_pass": 0.749,
+  "highest_in_90_d_share_of_places_higher": 0.693
+ },
+ "blatten": {
+  "units_near": 35,
+  "places": 1093,
+  "passes": 28,
+  "median_share_of_places_higher": 0.454,
+  "last_pass": 0.0,
+  "highest_in_90_d_share_of_places_higher": 0.0
+ },
+ "scerscen": {
+  "units_near": 31,
+  "places": 739,
+  "passes": 29,
+  "median_share_of_places_higher": 0.717,
+  "last_pass": 0.367,
+  "highest_in_90_d_share_of_places_higher": 0.627
+ },
+ "brienz": {
+  "units_near": 25,
+  "places": 379,
+  "passes": 22,
+  "median_share_of_places_higher": 0.735,
+  "last_pass": 0.09,
+  "highest_in_90_d_share_of_places_higher": 0.736
+ }
+}

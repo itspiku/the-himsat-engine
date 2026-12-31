@@ -1,0 +1,106 @@
+{
+ "lhende": {
+  "false_alarms": [
+   {
+    "rule": "network maximum",
+    "budget": 2,
+    "alarm_passes": 6,
+    "episodes": 5,
+    "passes_per_year": 3.0,
+    "ci": [
+     1.1,
+     6.53
+    ],
+    "episodes_per_year": 2.5
+   },
+   {
+    "rule": "network maximum",
+    "budget": 5,
+    "alarm_passes": 11,
+    "episodes": 10,
+    "passes_per_year": 5.5,
+    "ci": [
+     2.74,
+     9.83
+    ],
+    "episodes_per_year": 5.0
+   },
+   {
+    "rule": "network maximum",
+    "budget": 10,
+    "alarm_passes": 23,
+    "episodes": 24,
+    "passes_per_year": 11.49,
+    "ci": [
+     7.29,
+     17.24
+    ],
+    "episodes_per_year": 11.99
+   },
+   {
+    "rule": "network maximum",
+    "budget": 20,
+    "alarm_passes": 39,
+    "episodes": 36,
+    "passes_per_year": 19.49,
+    "ci": [
+     13.86,
+     26.64
+    ],
+    "episodes_per_year": 17.99
+   }
+  ]
+ },
+ "khumbu": {
+  "false_alarms": [
+   {
+    "rule": "network maximum",
+    "budget": 2,
+    "alarm_passes": 6,
+    "episodes": 11,
+    "passes_per_year": 3.0,
+    "ci": [
+     1.1,
+     6.53
+    ],
+    "episodes_per_year": 5.5
+   },
+   {
+    "rule": "network maximum",
+    "budget": 5,
+    "alarm_passes": 13,
+    "episodes": 19,
+    "passes_per_year": 6.5,
+    "ci": [
+     3.46,
+     11.11
+    ],
+    "episodes_per_year": 9.49
+   },
+   {
+    "rule": "network maximum",
+    "budget": 10,
+    "alarm_passes": 23,
+    "episodes": 37,
+    "passes_per_year": 11.49,
+    "ci": [
+     7.29,
+     17.24
+    ],
+    "episodes_per_year": 18.49
+   },
+   {
+    "rule": "network maximum",
+    "budget": 20,
+    "alarm_passes": 49,
+    "episodes": 68,
+    "passes_per_year": 24.48,
+    "ci": [
+     18.11,
+     32.37
+    ],
+    "episodes_per_year": 33.98
+   }
+  ]
+ }
+}

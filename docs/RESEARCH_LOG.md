@@ -306,3 +306,50 @@ units. Share of places that scored higher; 50 % is average:
 None is significant, alone or together (Fisher, first column: p = 0.41). The last-pass column is below 26 %
 for three of four, but it was looked at after the fact and is one of several columns, so it is at most a
 hypothesis for the prospective test.
+
+### Held-out test 5, Brienz 2023 (strict): evaluable on three tracks, not detected
+
+22 passes, 25 units within 1 km, reference of only 11 – 13 images. Highest level near the slope 3.12 against
+4.83. No alarm at budget 20 either. 63 % of random places scored higher over the 90 days. With this, the slip
+measure has missed all five events. Track 117 had no images in the reference period.
+
+### Detectable slip at the sources (budget 5, true slip, share of positions found)
+
+| Source | 2 m in 24 d | 4 m in 24 d | 8 m in 24 d |
+|---|---|---|---|
+| Rasuwa | 0 of 7 | 5 of 7 | 7 of 7 |
+| Piz Scerscen | 6 of 8 | 8 of 8 | 8 of 8 |
+| Blatten | 4 of 11 | 9 of 11 | 11 of 11 |
+
+At Piz Scerscen a uniform slip of 4 m or more over a 900 m patch in the last weeks is therefore unlikely.
+
+### Finding 11: the alerting pipeline paired different satellites
+
+`research/exp_satellite_pairs.py` runs the production speed code on all pairs of 5 – 40 days. Spread of 1 km cell
+displacements across the scene: Lhende 0.49 m for pairs of one satellite and 1.53 m for mixed pairs; Blatten
+0.76 m and 4.67 m. The error is the same in every mixed pair, so stacking does not average it out. Fixed on 31
+December 2026 (risk model `2026.12-8`): speed only within one satellite.
+
+### Finding 12 and protocol 2: loss of match (`research/PROTOCOL_MATCH.md`, `research/match_loss.py`)
+
+Idea from inspecting Blatten after the slip measure had missed it, frozen in commit 001922a before it was computed for any
+event. Not tuned.
+
+- **Audit 2024 – 2025, budget 5: holds in both areas.** Lhende 5.5 a year (2.7 – 9.8), Khumbu 6.5 (3.5 – 11.1).
+- **Hypothesis not supported: 0 of the 3 clean events detected** (at least 2 were required).
+
+| Event | Role | Budget 5 | Highest near source / threshold | Random places higher in 90 days |
+|---|---|---|---|---|
+| Rasuwa 2026 | test | no | 7.64 / 8.89 | 1.1 % |
+| Chamoli 2021 | test | no | 2.19 / 8.17 | 69 % |
+| Piz Scerscen 2024 | test | no | 3.51 / 6.89 | 63 % |
+| Blatten 2025 | origin of the idea | alarm 7.3 days ahead, chance 0 % | 15.24 / 7.04 | 0 % |
+| Brienz 2023 | raw match seen before | no | 3.05 / 4.47 | 74 % |
+
+Blatten: all alarm passes in the area belong to one episode at the source, and it alarms at budget 2 as well (5.8
+days ahead). The village had been evacuated about a week earlier on ground observations, so this would not
+have been the first warning.
+
+Rasuwa: a near miss that must not be read as a precursor. The high scores come about 86 days ahead and are
+gone at the last pass (90 % of places higher). The area had 11 alarm passes in 0.65 years, more than three
+times the budget, and early June is when the snow goes.

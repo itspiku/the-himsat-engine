@@ -1,0 +1,59 @@
+{
+ "event": "chamoli",
+ "mode": "strict",
+ "measure": "match",
+ "usable_since": {
+  "R056": "2018-01-01",
+  "R063": null,
+  "R129": "2018-01-01",
+  "R165": null
+ },
+ "version_changes": {},
+ "evaluable": true,
+ "tracks": [
+  "R056",
+  "R129"
+ ],
+ "units": 3896,
+ "units_near": 34,
+ "passes_last_90_d": 15,
+ "budgets": {
+  "5": {
+   "detected": false,
+   "lead_days": null,
+   "threshold_finite": true,
+   "chance": 0.0,
+   "highest_level_near": 2.19,
+   "threshold_at_end": 8.17,
+   "alarm_passes_in_area": 0,
+   "episodes_in_area": 0,
+   "evaluated_years": 0.52
+  },
+  "2": {
+   "detected": false,
+   "lead_days": null,
+   "threshold_finite": true,
+   "chance": 0.0,
+   "highest_level_near": 2.19,
+   "threshold_at_end": 8.88,
+   "alarm_passes_in_area": 0,
+   "episodes_in_area": 0,
+   "evaluated_years": 0.52
+  },
+  "20": {
+   "detected": false,
+   "lead_days": null,
+   "threshold_finite": true,
+   "chance": 0.0,
+   "highest_level_near": 2.19,
+   "threshold_at_end": 5.61,
+   "alarm_passes_in_area": 2,
+   "episodes_in_area": 1,
+   "evaluated_years": 0.52
+  }
+ },
+ "share_of_slopes_above_source": {
+  "median": 0.02,
+  "last": 0.122
+ }
+}
