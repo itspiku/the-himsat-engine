@@ -488,6 +488,20 @@ Also new: the intervals of a bootstrap of 60-day blocks (alarms cluster in time)
 years of data cannot tell the budget from twice the budget. Loss of match at Rasuwa crossed the threshold on 13 and 18 April 2026, 134 and 129 days before
 the failure: outside the window of the protocol, as did 12 % of distant places in 2026.
 
+**The archive's jumps (findings 2, 5 and 11b), measured again** (`research/archive_jumps.py`). The metre values given there (3.7 to 9.1 m) are not
+displacements. At the biggest "jumps" the match falls to 0.04 – 0.11, and the position of such a peak is noise (its spread inside our ±12 m is 7 – 9 m).
+What is real is the break in the match, between images of one satellite:
+
+| Track | First image after | Match before → after | Spread of position after | Slices on that day |
+|---|---|---|---|---|
+| 121 | 18 Oct 2020 | 0.08 → 0.82 | 0.4 m (before: noise) | moved 150 km |
+| 85 | 2 Jan 2022 | 0.77 → 0.60 | 5.4 m | no change: unexplained |
+| 19 | 21 Jul 2022 | 0.78 → 0.55 | 6.2 m | moved 25 km |
+| 121 | 28 Jul 2022 | 0.80 → 0.04 | noise | moved 74 km |
+| 85 | 5 May 2026 | 0.73 → 0.11 | noise | moved 17 km |
+
+False motion in metres is known from ordinary offset tracking, which searches much further (finding 11b, up to 12 m).
+
 **Loss of match, simulated at the sources** (`at_source_*_match.json`, not done before): a change of half the surface within 24 days is found
 in 0 of 7 cases at Rasuwa, 7 of 10 at Chamoli, 7 of 8 at Piz Scerscen, 11 of 11 at Blatten and 8 of 8 at Brienz. Rasuwa could hardly test this
 measure. Both measures together give 10.0 (Lhende) and 12.0 (Khumbu) alarm passes a year instead of the 5 allowed for each.

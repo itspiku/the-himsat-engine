@@ -110,17 +110,17 @@ Dated amendments and all deviations are listed in the repository. The protocols 
 
 \subsection{The archive produces false motion}
 
-Slopes in our series jumped by metres on certain dates, all at once and each by its own amount. A correction from stable, gentle ground cannot remove this. Users of the
+On certain dates, all later images of a track stopped matching the earlier ones on steep ground, although they came from the same satellite. At Lhende the match with the reference year changed from one image to the next on five dates: from 0.08 to 0.82 on 18 October 2020 (reference 2021), from 0.77 to 0.60 on 2 January 2022, from 0.78 to 0.55 on 21 July 2022,
+from 0.80 to 0.04 on 28 July 2022 and from 0.73 to 0.11 on 5 May 2026. Where part of the match remained, slopes appeared displaced by 5 to 6\,m, each by its own amount, against 0.4 to 1.4\,m before. Where it was lost, the displacement is beyond our search range of $\pm12$\,m or not measurable. A correction from stable, gentle ground cannot remove this. Users of the
 archive reported such jumps in 2026, traced them to the places where the orbit is cut into image slices, and later proposed that ground range is computed wrongly within a slice~\cite{pc492,pc519}.
 We found no peer-reviewed study of the effect. Offsets between Sentinel-1A and 1B are corrected in a global ice velocity product~\cite{lei2022itslive}, and careful processing locates the images to well within a metre~\cite{gisinger2021}, so
 jumps of metres point to the processing chain.
-Slice positions from the catalogue confirm this for most of our jumps. At Lhende, three of them (3.7, 7.2 and 7.7\,m) fall on or next to dates on which the slices moved by 25 to 150\,km. The largest (9.1\,m, 5 May 2026)
-fell on a day when the slices of the \emph{same satellite} moved by 17\,km. One jump of 6.4\,m in December 2021 has no slice change and
+Slice positions from the catalogue confirm this for four of the five dates: on exactly these days the slices moved by 150, 25, 74 and 17\,km. The change of 2 January 2022 has no slice change and
 remains unexplained.
 
 We then measured the effect on ordinary offset tracking (Fig.~\ref{fig:slices}). Each image was paired with up to three earlier ones, 5 to 40 days before it (Lhende March to August 2026, Blatten March to May 2025), and we take the spread
 (1.48 times the median absolute deviation) of apparent displacement over 1\,km cells. At Blatten its median is 0.76\,m for pairs with equal slices (48 pairs), 2.5\,m for slices 9 to 20\,km apart (14 pairs), 6.5\,m for 66\,km (9 pairs) and 12\,m for 92\,km (2 pairs).
-Each distance comes from one or two tracks, and all these displaced pairs also mix two satellites, so the two effects cannot be separated here. The jump of 5 May 2026 at Lhende, within one satellite, shows that slices alone are enough. Where the slices of
+Each distance comes from one or two tracks, and all these displaced pairs also mix two satellites, so the two effects cannot be separated here. The breaks at Lhende within one satellite show that slices alone are enough. Where the slices of
 Sentinel-1A and 1D nearly agree, at Lhende in 2026, mixed pairs still give 1.5\,m (17 pairs) against 0.5\,m. The usual quality checks of offset tracking had already rejected 14 of the 43 mixed pairs at Blatten, none of the 17 at Lhende, and four same-satellite pairs there, all across the slice change of 5 May. The figures are for the pairs that passed.
 The false motion is systematic: it depends on the two images' geometry and changes sign with their order, so averaging pairs of one order does not reduce it.
 
@@ -223,7 +223,7 @@ sensitivity: radar phase where it stays coherent, longer wavelengths and denser 
 Chamoli source ranked in the top 3\,\% of slopes, which is what the best of 34 units reaches by chance. And the drop at Blatten was mostly seasonal. In each case the remedy was simple: another year, or random places treated the same way.
 
 \paragraph{Limitations.} The Rasuwa source lies inside the Lhende development area. ``The budget holds'' is a weak statement: with two years of data it cannot exclude a true rate of about twice the budget. In the Rasuwa area in 2026, loss of match gave 11 alarm passes in eight months, most of them in the melt season, so quiet passes are not exchangeable between seasons. The source point itself lies on ground of 18$^\circ$ at Rasuwa, below our limit of 20$^\circ$, and is covered only by the units around it. Two areas and two years are a small audit, and quiet is not the same as verified stable. Five events were tested, two of them only by a secondary analysis, and each area has its own archive history. Source positions are approximate, most of all for Chamoli.
-The Brienz reference has only 11 to 13 images per track. Simulated slip is uniform over a square, which real failures are not. The false alarms were not checked on the ground, so some may be real motion. Slice positions explain most, but not all, of the jumps. Other processing chains for the same satellite data were not tested.
+The Brienz reference has only 11 to 13 images per track. Simulated slip is uniform over a square, which real failures are not. The false alarms were not checked on the ground, so some may be real motion. Slice positions explain four of five breaks within one satellite, but not the two positions of Sentinel-1D. Other processing chains for the same satellite data were not tested.
 
 \paragraph{Prospective test.} Both rules stay frozen. The layer is off by default. Where it is switched on, the software logs every later radar pass once, with its threshold, its alarms or without any, and the time of logging. After a year these passes can be scored against the budget and against reported failures.
 
