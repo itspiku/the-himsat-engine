@@ -6,6 +6,7 @@ import hashlib
 import json
 import logging
 import secrets
+import sys
 import time
 from datetime import UTC, datetime
 from pathlib import Path
@@ -38,6 +39,9 @@ log = logging.getLogger("himsat.cli")
 
 @app.callback()
 def _main(verbose: bool = typer.Option(False, "--verbose", "-v", help="debug logging")) -> None:
+    for stream in (sys.stdout, sys.stderr):  # Windows pipes default to a code page without Nepali letters
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     s = get_settings()
     setup_logging("DEBUG" if verbose else s.log_level, s.log_json)
 
@@ -193,8 +197,8 @@ def reassess(aoi_id: str, hindcast_name: str = typer.Option(None, "--hindcast", 
 
 
 @app.command()
-def serve(host: str = "0.0.0.0", port: int = 8000, workers: int = 1) -> None:
-    """Run the API + public map."""
+def serve(host: str = "127.0.0.1", port: int = 8000, workers: int = 1) -> None:
+    """Run the API + public map. For other computers to reach it, use --host 0.0.0.0 behind a proxy with TLS."""
     import uvicorn
 
     uvicorn.run("himsat.api.app:create_app", factory=True, host=host, port=port, workers=workers,
