@@ -1,0 +1,310 @@
+{
+ "lhende": {
+  "false_alarms": [
+   {
+    "rule": "network maximum",
+    "budget": 2,
+    "alarm_passes": 0,
+    "episodes": 0,
+    "passes_per_year": 0.0,
+    "ci": [
+     0.0,
+     4.9
+    ],
+    "episodes_per_year": 0.0,
+    "ci_60_day_blocks": [
+     0.0,
+     0.0
+    ],
+    "alarm_passes_by_year": {
+     "2023": 0
+    }
+   },
+   {
+    "rule": "network maximum",
+    "budget": 5,
+    "alarm_passes": 3,
+    "episodes": 3,
+    "passes_per_year": 3.98,
+    "ci": [
+     0.82,
+     11.64
+    ],
+    "episodes_per_year": 3.98,
+    "ci_60_day_blocks": [
+     1.33,
+     6.64
+    ],
+    "alarm_passes_by_year": {
+     "2023": 3
+    }
+   },
+   {
+    "rule": "network maximum",
+    "budget": 10,
+    "alarm_passes": 8,
+    "episodes": 5,
+    "passes_per_year": 10.63,
+    "ci": [
+     4.59,
+     20.94
+    ],
+    "episodes_per_year": 6.64,
+    "ci_60_day_blocks": [
+     2.66,
+     22.58
+    ],
+    "alarm_passes_by_year": {
+     "2023": 8
+    }
+   },
+   {
+    "rule": "network maximum",
+    "budget": 20,
+    "alarm_passes": 15,
+    "episodes": 13,
+    "passes_per_year": 19.92,
+    "ci": [
+     11.15,
+     32.86
+    ],
+    "episodes_per_year": 17.27,
+    "ci_60_day_blocks": [
+     5.31,
+     43.83
+    ],
+    "alarm_passes_by_year": {
+     "2023": 15
+    }
+   }
+  ],
+  "detection": [
+   {
+    "rule": "network",
+    "budget": 5,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 299,
+    "found": 0.0,
+    "found_7d": 0.0,
+    "found_14d": 0.0,
+    "median_lead_d": null,
+    "share_changed": 0.0
+   },
+   {
+    "rule": "network",
+    "budget": 5,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 299,
+    "found": 0.0,
+    "found_7d": 0.0,
+    "found_14d": 0.0,
+    "median_lead_d": null,
+    "share_changed": 0.05
+   },
+   {
+    "rule": "network",
+    "budget": 5,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 299,
+    "found": 0.074,
+    "found_7d": 0.003,
+    "found_14d": 0.0,
+    "median_lead_d": 1.0,
+    "share_changed": 0.1
+   },
+   {
+    "rule": "network",
+    "budget": 5,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 299,
+    "found": 0.344,
+    "found_7d": 0.147,
+    "found_14d": 0.01,
+    "median_lead_d": 5.0,
+    "share_changed": 0.2
+   },
+   {
+    "rule": "network",
+    "budget": 5,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 299,
+    "found": 0.525,
+    "found_7d": 0.365,
+    "found_14d": 0.084,
+    "median_lead_d": 10.0,
+    "share_changed": 0.3
+   },
+   {
+    "rule": "network",
+    "budget": 5,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 299,
+    "found": 0.746,
+    "found_7d": 0.629,
+    "found_14d": 0.328,
+    "median_lead_d": 13.0,
+    "share_changed": 0.5
+   }
+  ]
+ },
+ "khumbu": {
+  "false_alarms": [
+   {
+    "rule": "network maximum",
+    "budget": 2,
+    "alarm_passes": 0,
+    "episodes": 0,
+    "passes_per_year": 0.0,
+    "ci": [
+     0.0,
+     4.9
+    ],
+    "episodes_per_year": 0.0,
+    "ci_60_day_blocks": [
+     0.0,
+     0.0
+    ],
+    "alarm_passes_by_year": {
+     "2023": 0
+    }
+   },
+   {
+    "rule": "network maximum",
+    "budget": 5,
+    "alarm_passes": 7,
+    "episodes": 8,
+    "passes_per_year": 9.3,
+    "ci": [
+     3.74,
+     19.16
+    ],
+    "episodes_per_year": 10.63,
+    "ci_60_day_blocks": [
+     1.33,
+     21.25
+    ],
+    "alarm_passes_by_year": {
+     "2023": 7
+    }
+   },
+   {
+    "rule": "network maximum",
+    "budget": 10,
+    "alarm_passes": 13,
+    "episodes": 14,
+    "passes_per_year": 17.27,
+    "ci": [
+     9.19,
+     29.53
+    ],
+    "episodes_per_year": 18.59,
+    "ci_60_day_blocks": [
+     1.33,
+     37.19
+    ],
+    "alarm_passes_by_year": {
+     "2023": 13
+    }
+   },
+   {
+    "rule": "network maximum",
+    "budget": 20,
+    "alarm_passes": 22,
+    "episodes": 34,
+    "passes_per_year": 29.22,
+    "ci": [
+     18.31,
+     44.24
+    ],
+    "episodes_per_year": 45.16,
+    "ci_60_day_blocks": [
+     3.98,
+     54.46
+    ],
+    "alarm_passes_by_year": {
+     "2023": 22
+    }
+   }
+  ],
+  "detection": [
+   {
+    "rule": "network",
+    "budget": 5,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 213,
+    "found": 0.005,
+    "found_7d": 0.005,
+    "found_14d": 0.005,
+    "median_lead_d": 41.5,
+    "share_changed": 0.0
+   },
+   {
+    "rule": "network",
+    "budget": 5,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 213,
+    "found": 0.005,
+    "found_7d": 0.005,
+    "found_14d": 0.005,
+    "median_lead_d": 41.5,
+    "share_changed": 0.05
+   },
+   {
+    "rule": "network",
+    "budget": 5,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 213,
+    "found": 0.014,
+    "found_7d": 0.005,
+    "found_14d": 0.005,
+    "median_lead_d": 5.0,
+    "share_changed": 0.1
+   },
+   {
+    "rule": "network",
+    "budget": 5,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 213,
+    "found": 0.183,
+    "found_7d": 0.028,
+    "found_14d": 0.005,
+    "median_lead_d": 1.0,
+    "share_changed": 0.2
+   },
+   {
+    "rule": "network",
+    "budget": 5,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 213,
+    "found": 0.305,
+    "found_7d": 0.122,
+    "found_14d": 0.028,
+    "median_lead_d": 5.0,
+    "share_changed": 0.3
+   },
+   {
+    "rule": "network",
+    "budget": 5,
+    "duration_d": 48.0,
+    "patch_m": 900,
+    "n": 213,
+    "found": 0.446,
+    "found_7d": 0.282,
+    "found_14d": 0.136,
+    "median_lead_d": 13.0,
+    "share_changed": 0.5
+   }
+  ]
+ }
+}

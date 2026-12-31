@@ -1,0 +1,22 @@
+{
+ "lhende": {
+  "motion": 12,
+  "loss_of_match": 11,
+  "either": 20,
+  "either_per_year": 10.0,
+  "ci": [
+   6.1,
+   15.4
+  ]
+ },
+ "khumbu": {
+  "motion": 19,
+  "loss_of_match": 13,
+  "either": 24,
+  "either_per_year": 12.0,
+  "ci": [
+   7.7,
+   17.9
+  ]
+ }
+}

@@ -163,7 +163,7 @@ lasting motion.
 
 We wrote the rules down first and then tested them on five real failures: Rasuwa 2026, Chamoli 2021,
 Blatten 2025, Piz Scerscen 2024 and Brienz 2023. **The motion rule missed all five.** A second measure, surface
-change, missed all three events that could test it. It did alarm 7 days before Blatten, but that case suggested
+change, missed the three events left to test it, and at Rasuwa it could hardly have seen anything. It did alarm 7 days before Blatten, but that case suggested
 the idea, and the village had already been evacuated.
 
 * Simulated slides at the five sources show why: 2 m of slip in 24 days was found in 2 of 44 cases, 4 m in 17 and 8 m
