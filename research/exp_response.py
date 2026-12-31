@@ -77,6 +77,8 @@ def main(name: str, chip: str, step: str, *orbits: str) -> None:
                                              "curve_shift": np.percentile(j, [25, 50, 75]).round(2).tolist()}
             print(name, chip, step, tr["orbit"], f"{slip} m", out[f"R{tr['orbit']}_{slip}"], flush=True)
     (C.DATA / name / f"response_{chip}_{step}.json").write_text(json.dumps(out, indent=1))
+    if (name, chip, step) == ("lhende", "48", "16"):  # the settings in use
+        C.save_json(out, "response")
 
 
 if __name__ == "__main__":

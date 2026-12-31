@@ -180,8 +180,9 @@ def accelerating(tf: float, duration: float, total: float):
 
 
 def response(slip: float) -> float:
-    """Share of the true slip of an isolated 900 m patch that the estimator reports (exp_response.py, 48 px)."""
-    return float(np.interp(abs(slip), [1.0, 4.0], [0.77, 0.92]))
+    """Share of the true slip of an isolated 900 m patch that the estimator reports (exp_response.py, Lhende track 19)."""
+    r = json.loads((C.ROOT / "research" / "results" / "response.json").read_text())
+    return float(np.interp(abs(slip), [1.0, 4.0], [r["R19_1.0"]["warped"][1], r["R19_4.0"]["warped"][1]]))
 
 
 def detection(sc: Scene, start: str, end: str, failures: list[str], slips, budgets=(5,), duration=48.0, patch=3,
@@ -258,6 +259,13 @@ def audit(*names: str) -> None:
         C.save_json(rows, f"audit_{name}")
 
 
+def audit_ref(name: str, ref: str, start: str, end: str) -> None:
+    """The audit of one year with another reference, e.g. the previous year, as the live layer does it."""
+    rows = [r for r in false_alarms(Scene(name, int(ref), end, Design()), start, end) if r["rule"] == "network maximum"]
+    print(name, ref, [(r["budget"], r["alarm_passes"], r["passes_per_year"]) for r in rows], flush=True)
+    C.save_json(rows, f"audit_{name}_{start[:4]}_ref{ref}")
+
+
 def across(name: str = "lhende") -> None:
     """Does levelling keep the alarm budget across a known archive change? Development years, reference 2021."""
     for level in (False, True):
@@ -268,4 +276,4 @@ def across(name: str = "lhende") -> None:
 
 
 if __name__ == "__main__":
-    {"dev": dev, "audit": audit, "across": across}[sys.argv[1]](*sys.argv[2:])
+    {"dev": dev, "audit": audit, "audit_ref": audit_ref, "across": across}[sys.argv[1]](*sys.argv[2:])
